@@ -10,13 +10,14 @@ code.
   `gandalf` is the CLI (argument parsing, then `App.run`). Version lives in
   `Sources/gandalf/Version.swift`.
   - `Server.swift` (SwiftNIO, loopback only, requests on a thread pool since
-    git blocks), `Router.swift` (routes + API), `Review.swift` (diffs,
+    git blocks), `Daemon.swift` (pages, embedded UI, per-repo dispatch),
+    `Router.swift` (one repo's API), `Recents.swift`, `Review.swift` (diffs,
     snapshots, commit list), `Diff.swift` (unified-diff parser),
     `Drafts.swift` (re-anchoring, hunk patches), `State.swift`,
     `Markdown.swift` (agent handoff), `JSON.swift`, and git/path/text helpers.
 - `public/` — the UI: plain HTML/CSS/JS, compiled into the binary via
   `.embedInCode` (through the `Sources/GandalfCore/public` symlink). A new
-  file needs an entry in `uiFiles` in `Router.swift`; a test enforces it.
+  file needs an entry in `uiFiles` in `Daemon.swift`; a test enforces it.
   UI changes need a rebuild.
 - `tests/` — node tests for the pure parts of `app.js` (row building, split
   pairing, selection anchoring, file tree) and `syntax.js`.
@@ -30,13 +31,15 @@ code.
 ```sh
 (cd GandalfServer && swift build -c release && swift test)
 node --check public/app.js
+node --check public/picker.js
 node tests/test_buildrows.js
 node tests/test_syntax.js
 node tests/test_filetree.js
 ```
 
-For end-to-end checks, script a throwaway fixture repo and run the real server
-on a spare port with `--no-open`. Visual changes can be checked with headless
+For end-to-end checks, script a throwaway fixture repo and run
+`gandalf start --port <spare>`; set `XDG_CONFIG_HOME` to keep recents out of
+your own. Visual changes can be checked with headless
 Firefox via `geckodriver`.
 
 ## Invariants
@@ -58,8 +61,18 @@ Ask before relaxing any of these.
 - **Single-level threads.** Replies attach to a root, never to a reply.
 - **Deterministic JSON.** Everything goes through `JSON`, which sorts keys.
 - **State at `<repo root>/.gandalf/`** (`--state-dir` overrides), excluded
-  from the diff.
+  from the diff. The only state elsewhere is the picker's recents, in
+  `~/.config/gandalf/`.
 - **Firefox on macOS** is the target browser.
+
+## Daemon
+
+One server reviews every repo. A review page's path is its repo root (other
+paths in the repo redirect there; non-repos get the picker), and its query
+carries `base` and `stateDir`. The page passes all three to every API call,
+and the daemon keeps a `Router` per combination, sharing one state lock.
+`gandalf open` checks `/api/hello` for a running daemon, warning on a version
+mismatch, and otherwise starts one in the foreground.
 
 ## Views
 

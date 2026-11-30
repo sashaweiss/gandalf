@@ -19,6 +19,7 @@ test:
 	swift test --package-path GandalfServer \
 		$(if $(SCRATCH),--scratch-path "$(SCRATCH)")
 	node --check public/app.js
+	node --check public/picker.js
 	node tests/test_buildrows.js
 	node tests/test_syntax.js
 	node tests/test_worddiff.js

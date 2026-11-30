@@ -6,7 +6,7 @@ A local-only "code review" tool designed for working alongside an AI agent.
 
 Review and comment on uncommitted changes in a browser-based UI powered by a local Swift server.
 
-`gandalf` makes no network requests, and depends only on `git`, a browser, and Swift packages shipped by Apple. It persists review state in `.gandalf`.
+`gandalf` makes no network requests, and depends only on `git`, a browser, and Swift packages shipped by Apple. It persists review state in <repo>/.gandalf, and `gandalf`-wide state in `~/.config/gandalf`.
 
 ## Installing
 
@@ -20,7 +20,7 @@ Alternatively, build `gandalf` from source. From the repo root:
 
 ```sh
 swift build -c release --package-path GandalfServer
-./gandalf # symlink to the built product
+./gandalf <command> # symlink to the built product
 ```
 
 ### Releases
@@ -29,14 +29,35 @@ For releasing, see `GandalfRelease/`.
 
 ## Quickstart
 
-Navigate to the directory with changes to review, and run `gandalf`. That's it!
+From a repo you want to review, simply run:
 
 ```sh
-cd /path/to/repo-under-review
-gandalf
+gandalf open
+```
+
+This starts the `gandalf` server, and opens a `gandalf` tab for the repo.
+
+Alternatively, you can start the server (and open repo tabs later) by running:
+
+```sh
+gandalf start
 ```
 
 See `gandalf --help` for full usage.
+
+### Shell completions
+
+To generate completions for `gandalf` for a given shell (such as `zsh`), run:
+
+```sh
+gandalf --generate-completion-script <shell>
+```
+
+You can use this to add `gandalf` completions to your shell by adding the following to your shell config:
+
+```sh
+source <(gandalf --generate-completion-script <shell>)
+```
 
 ### Reviewing
 
