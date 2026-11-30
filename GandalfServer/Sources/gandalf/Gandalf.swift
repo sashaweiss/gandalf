@@ -39,20 +39,30 @@ struct Open: AsyncParsableCommand {
         abstract: "Open a repository's review in the browser, starting the daemon if needed."
     )
 
-    @Argument(help: "a path in the repository to review (default: the cwd)")
-    var path: String?
+    @Option(
+        help: ArgumentHelp("path to repository to review (default: the cwd)", valueName: "dir"),
+        completion: .directory
+    )
+    var repo: String?
 
-    @Option(help: "ref to diff the working tree against")
+    @Option(
+        help: ArgumentHelp("ref to diff the working tree against", valueName: "ref"),
+        completion: .shellCommand("git for-each-ref --format='%(refname:short)' 2>/dev/null")
+    )
     var base = "HEAD"
 
-    @Option(name: .customLong("state-dir"), help: "where review state lives (default: <repo root>/.gandalf)")
+    @Option(
+        name: .customLong("state-dir"),
+        help: ArgumentHelp("where review state lives (default: <repo root>/.gandalf)", valueName: "dir"),
+        completion: .directory
+    )
     var stateDir: String?
 
     @OptionGroup var daemon: DaemonOptions
 
     func run() async throws {
         var options = Options()
-        options.repo = path
+        options.repo = repo
         options.base = base
         options.stateDir = stateDir
         try await exiting {
