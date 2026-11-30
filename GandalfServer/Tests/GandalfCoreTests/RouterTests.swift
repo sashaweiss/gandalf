@@ -83,38 +83,6 @@ import Testing
         #expect(await router.handle(Request(method: "PUT", uri: "/api/status", headers: ["host": "localhost"])).status == 501)
     }
 
-    @Test func servesTheEmbeddedUI() async throws {
-        let (repo, router) = try await makeRepo()
-        defer { withExtendedLifetime(repo) {} }
-        let index = await router.get("/")
-        #expect(index.status == 200 && index.contentType == "text/html; charset=utf-8")
-        #expect(index.body == uiFiles["index.html"])
-        #expect(await router.get("/app.js").contentType == "text/javascript; charset=utf-8")
-        #expect(await router.get("/secret.txt").status == 404)
-        #expect(await router.get("/public/index.html").status == 404)
-        #expect(await router.get("/nope").text == #"{"error":"not found"}"#)
-        #expect(await router.get("/api/nope").status == 404)
-    }
-
-    /// Every file in the repo's `public/` is compiled in and served as is.
-    @Test func embedsAllOfPublic() async throws {
-        let publicDir = URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .appending(path: "../../../public")
-            .standardized.path
-        let names = try FileManager.default.contentsOfDirectory(atPath: publicDir)
-            .filter { !$0.hasPrefix(".") }  // e.g. .DS_Store
-        #expect(Set(names) == Set(uiFiles.keys))
-        let (repo, router) = try await makeRepo()
-        defer { withExtendedLifetime(repo) {} }
-        for name in names {
-            let served = await router.get("/" + name)
-            #expect(served.status == 200, "\(name)")
-            #expect(served.contentType != "application/octet-stream", "\(name)")
-            #expect(served.body == FileManager.default.contents(atPath: Paths.join(publicDir, name)), "\(name)")
-        }
-    }
-
     @Test func reviewPayloadShape() async throws {
         let (repo, router) = try await makeRepo()
         defer { withExtendedLifetime(repo) {} }
@@ -391,6 +359,9 @@ import Testing
         #expect(cfg.stateRoot == Paths.join(Paths.resolve(repo.path), ".gandalf"))
         options.stateDir = Paths.join(repo.path, "custom")
         #expect(try await App.configure(options).skipPrefixes == ["custom"])
+        options.repo = Paths.join(repo.path, "sub")
+        try repo.write("sub/b.txt", "b\n")
+        #expect(try await App.configure(options).repo == Paths.resolve(repo.path))
         options.repo = Paths.join(repo.path, "nope")
         await #expect(throws: ExitError.self) { try await App.configure(options) }
     }

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Hard guarantee of "no network": only same-origin (the local server) is allowed. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>gandalf</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="topbar-inner">
+    <a id="wordmark" href="/">📖 gandalf</a>
+  </div>
+</header>
+<main id="picker">
+  <h1>Review a repository</h1>
+  <p id="picker-error" class="picker-error" hidden></p>
+  <form id="picker-form">
+    <input id="picker-path" type="text" placeholder="~/path/to/repo" spellcheck="false" autocomplete="off" autofocus>
+    <button type="submit" class="primary">Open</button>
+  </form>
+  <h2>Recent</h2>
+  <ul id="picker-recents"></ul>
+  <p id="picker-empty" class="muted" hidden>No recent repositories.</p>
+</main>
+<script src="/picker.js"></script>
+</body>
+</html>

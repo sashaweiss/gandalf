@@ -31,6 +31,7 @@ public struct Response: Sendable {
     public var status: Int
     public var contentType: String
     public var body: Data
+    public var headers: [String: String] = [:]
 
     public static func json(_ value: JSON, status: Int = 200) -> Response {
         Response(
@@ -42,6 +43,19 @@ public struct Response: Sendable {
     public static func error(_ message: String, status: Int = 500) -> Response {
         json(.object(["error": .string(message)]), status: status)
     }
+
+    public static func redirect(_ location: String) -> Response {
+        Response(
+            status: 302, contentType: "text/plain; charset=utf-8", body: Data(),
+            headers: ["Location": location]
+        )
+    }
+}
+
+/// Anything the server can put in front of: a `Router` for one repo, or the
+/// `Daemon` that dispatches to them.
+public protocol RequestHandler: Sendable {
+    func handle(_ req: Request) async -> Response
 }
 
 // Hostnames that count as "this machine". The server only ever binds
@@ -49,31 +63,13 @@ public struct Response: Sendable {
 // rebinding.
 let loopbackHosts: Set<String> = ["127.0.0.1", "localhost", "::1"]
 
-let contentTypes = [
-    "html": "text/html; charset=utf-8",
-    "css": "text/css; charset=utf-8",
-    "js": "text/javascript; charset=utf-8",
-    "svg": "image/svg+xml",
-]
+/// Guards every review-state read-modify-write, across all repos' routers.
+let stateLock = NIOLock()
 
-/// The web UI, by file name, compiled in from `public/` so the binary is all
-/// there is to install. A file added to `public/` needs an entry here; the
-/// tests check that none is missing.
-let uiFiles: [String: Data] = [
-    "index.html": Data(PackageResources.index_html),
-    "style.css": Data(PackageResources.style_css),
-    "app.js": Data(PackageResources.app_js),
-    "highlight.min.js": Data(PackageResources.highlight_min_js),
-    "syntax.js": Data(PackageResources.syntax_js),
-    "worddiff.js": Data(PackageResources.worddiff_js),
-    "favicon.svg": Data(PackageResources.favicon_svg),
-]
-
-/// Routes requests to the review logic. Safe to call from any thread: the
-/// only mutable state is on disk, behind `stateLock`.
-public final class Router: Sendable {
+/// Routes API requests for one repository to the review logic. Safe to call
+/// from any thread: the only mutable state is on disk, behind `stateLock`.
+public final class Router: RequestHandler {
     public let cfg: ReviewConfig
-    private let stateLock = NIOLock()
 
     public init(_ cfg: ReviewConfig) {
         self.cfg = cfg
@@ -82,10 +78,10 @@ public final class Router: Sendable {
     private var repo: String { cfg.repo }
     private var stateRoot: String { cfg.stateRoot }
 
-    // MARK: - Entry point
+    // MARK: - RequestHandler
 
     public func handle(_ req: Request) async -> Response {
-        if let denied = guardLocal(req) { return denied }
+        if let denied = Router.guardLocal(req) { return denied }
         do {
             switch req.method {
             case "GET": return try await get(req)
@@ -146,7 +142,7 @@ public final class Router: Sendable {
         return host.lowercased()
     }
 
-    private func guardLocal(_ req: Request) -> Response? {
+    static func guardLocal(_ req: Request) -> Response? {
         if !Router.hostIsLoopback(req.headers["host"] ?? "") {
             return .error("forbidden: non-local Host header", status: 403)
         }
@@ -169,13 +165,12 @@ public final class Router: Sendable {
 
     private func get(_ req: Request) async throws -> Response {
         switch req.path {
-        case "/": return serveStatic("index.html")
         case "/api/review": return try await apiReview(req)
         case "/api/status": return try await apiStatus(req)
         case "/api/file": return try await apiFile(req)
         case "/api/revision": return try await apiRevision(req, markdown: false)
         case "/api/revision-md": return try await apiRevision(req, markdown: true)
-        default: return serveStatic(String(req.path.dropFirst()))
+        default: return .error("not found", status: 404)
         }
     }
 
@@ -188,17 +183,6 @@ public final class Router: Sendable {
         case "/api/reset-history": return try await apiResetHistory(req)
         default: return .error("not found", status: 404)
         }
-    }
-
-    private func serveStatic(_ name: String) -> Response {
-        guard let body = uiFiles[name] else {
-            return .error("not found", status: 404)
-        }
-        let ext = (name as NSString).pathExtension
-        return Response(
-            status: 200, contentType: contentTypes[ext] ?? "application/octet-stream",
-            body: body
-        )
     }
 
     /// --base as a commit: its merge-base with HEAD, so a branch name reviews

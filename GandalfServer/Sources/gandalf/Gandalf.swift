@@ -6,12 +6,41 @@ import GandalfCore
 struct Gandalf: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "gandalf",
-        abstract: "Gandalf - local code review",
-        version: version
+        abstract: "Gandalf — local review UI",
+        version: version,
+        subcommands: [Start.self, Open.self]
+    )
+}
+
+struct DaemonOptions: ParsableArguments {
+    @Option(help: "port the daemon serves on")
+    var port = App.defaultPort
+
+    @Flag(help: "log every request and git call to stderr, not just problems")
+    var verbose = false
+}
+
+struct Start: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Run the daemon that serves reviews for every repository."
     )
 
-    @Option(help: "repository to review (default: the git repo containing the cwd)")
-    var repo: String?
+    @OptionGroup var daemon: DaemonOptions
+
+    func run() async throws {
+        try await exiting {
+            try await App.start(port: daemon.port, version: version, verbose: daemon.verbose)
+        }
+    }
+}
+
+struct Open: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Open a repository's review in the browser, starting the daemon if needed."
+    )
+
+    @Argument(help: "a path in the repository to review (default: the cwd)")
+    var path: String?
 
     @Option(help: "ref to diff the working tree against")
     var base = "HEAD"
@@ -19,28 +48,26 @@ struct Gandalf: AsyncParsableCommand {
     @Option(name: .customLong("state-dir"), help: "where review state lives (default: <repo root>/.gandalf)")
     var stateDir: String?
 
-    @Option(help: "port to bind (default: 4633, or the next free port after it so parallel sessions just work)")
-    var port: Int?
-
-    @Flag(name: .customLong("no-open"), help: "don't open the review UI in a browser on startup")
-    var noOpen = false
-
-    @Flag(help: "log every request and git call to stderr, not just problems")
-    var verbose = false
+    @OptionGroup var daemon: DaemonOptions
 
     func run() async throws {
         var options = Options()
-        options.repo = repo
+        options.repo = path
         options.base = base
         options.stateDir = stateDir
-        options.port = port
-        options.noOpen = noOpen
-        options.verbose = verbose
-        do {
-            try await App.run(options)
-        } catch let e as ExitError {
-            FileHandle.standardError.write(Data((e.description + "\n").utf8))
-            throw ExitCode(e.code)
+        try await exiting {
+            try await App.open(
+                options, port: daemon.port, version: version, verbose: daemon.verbose
+            )
         }
+    }
+}
+
+private func exiting(_ body: () async throws -> Void) async throws {
+    do {
+        try await body()
+    } catch let e as ExitError {
+        FileHandle.standardError.write(Data((e.description + "\n").utf8))
+        throw ExitCode(e.code)
     }
 }

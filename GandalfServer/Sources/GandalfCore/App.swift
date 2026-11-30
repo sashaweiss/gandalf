@@ -1,20 +1,17 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Subprocess
 
-/// Command-line options, as the CLI target parses them.
+/// What `gandalf open` reviews, as the CLI target parses it.
 public struct Options: Sendable {
-    /// Repository to review (default: the git repo containing the cwd).
+    /// Any path in the repository to review (default: the cwd).
     public var repo: String?
     /// Ref to diff the working tree against.
     public var base = "HEAD"
     /// Where review state lives (default: <repo root>/.gandalf).
     public var stateDir: String?
-    /// Port to bind (default: 4633, or the next free port after it).
-    public var port: Int?
-    /// Don't open the review UI in a browser on startup.
-    public var noOpen = false
-    /// Log every request and git call to stderr, not just problems.
-    public var verbose = false
 
     public init() {}
 }
@@ -35,69 +32,126 @@ public enum App {
     /// Resolves the options into a configuration: the repository root and the
     /// state directory.
     public static func configure(_ options: Options) async throws -> ReviewConfig {
-        let repo: String
-        if let given = options.repo {
-            repo = Paths.resolve(given)
-            if !Paths.exists(Paths.join(repo, ".git")) {
-                throw ExitError("error: \(repo) does not look like a git repository")
-            }
-        } else {
-            do {
-                let top = try await Git.runText(FileManager.default.currentDirectoryPath, ["rev-parse", "--show-toplevel"])
-                repo = Paths.resolve(top.trimmed)
-            } catch let e as GitError {
-                throw ExitError("error: not inside a git repository (\(e))")
-            }
+        let dir = Paths.resolve(options.repo ?? FileManager.default.currentDirectoryPath)
+        guard let repo = await repoRoot(dir) else {
+            throw ExitError("error: \(dir) is not in a git repository")
         }
-        let stateRoot = options.stateDir.map { Paths.resolve($0) } ?? Paths.join(repo, stateDirName)
-        return ReviewConfig(repo: repo, base: options.base, stateRoot: stateRoot)
+        return config(repo: repo, base: options.base, stateDir: options.stateDir)
     }
 
-    /// Starts the server and returns once it stops.
-    public static func run(_ options: Options) async throws {
-        Logger.verbose = options.verbose
-        let cfg = try await configure(options)
-        let router = Router(cfg)
-        let server: Server
-        if let port = options.port {
-            // An explicit port is a promise: fail loudly rather than move the URL.
-            do {
-                server = try await Server(router: router, port: port)
-            } catch {
-                throw ExitError("error: cannot bind port \(port): \(error)")
-            }
-        } else {
-            guard let bound = await Server.bindingNextFree(router: router, from: defaultPort) else {
-                throw ExitError("error: no free port in \(defaultPort)–\(defaultPort + 49); use --port")
-            }
-            server = bound
+    static func config(repo: String, base: String?, stateDir: String?) -> ReviewConfig {
+        ReviewConfig(
+            repo: repo, base: base ?? "HEAD",
+            stateRoot: stateDir.map { Paths.resolve($0) } ?? Paths.join(repo, stateDirName)
+        )
+    }
+
+    /// The root of the work tree containing `dir`, or nil if there is none.
+    static func repoRoot(_ dir: String) async -> String? {
+        guard Paths.isDirectory(dir),
+              let top = try? await Git.runText(dir, ["rev-parse", "--show-toplevel"]),
+              !top.trimmed.isEmpty
+        else {
+            return nil
         }
-        let url = "http://127.0.0.1:\(server.port)"
-        let banner = "gandalf: reviewing \(cfg.repo) (base: \(cfg.base))\n"
-            + "gandalf: state in   \(cfg.stateRoot)\n"
-            + "gandalf: \(url)\n"
-        FileHandle.standardOutput.write(Data(banner.utf8))
-        if !options.noOpen {
-            // The socket is bound, so the page can't beat the server. Failures
-            // are silent and the printed URL is the fallback.
-            openBrowser(url)
+        return Paths.resolve(top.trimmed)
+    }
+
+    /// A repo's review page: its absolute path, percent-encoded.
+    static func pagePath(_ repo: String) -> String {
+        repo.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? repo
+    }
+
+    /// The review page for `cfg`, with only the non-default options in the query.
+    public static func reviewURL(port: Int, cfg: ReviewConfig, options: Options) -> String {
+        var components = URLComponents()
+        components.scheme = "http"
+        components.host = "127.0.0.1"
+        components.port = port
+        components.percentEncodedPath = pagePath(cfg.repo)
+        var query: [URLQueryItem] = []
+        if cfg.base != "HEAD" {
+            query.append(URLQueryItem(name: "base", value: cfg.base))
         }
+        if options.stateDir != nil {
+            query.append(URLQueryItem(name: "stateDir", value: cfg.stateRoot))
+        }
+        components.queryItems = query.isEmpty ? nil : query
+        return components.string ?? "http://127.0.0.1:\(port)/"
+    }
+
+    /// Serves every repo on `port` until killed.
+    public static func start(port: Int, version: String, verbose: Bool) async throws {
+        let server = try await bind(port: port, version: version, verbose: verbose)
+        say("gandalf: serving on http://127.0.0.1:\(port)")
         await server.serve()
     }
 
-    static func openBrowser(_ url: String) {
+    /// Opens a review page in the daemon on `port`, first starting one in this
+    /// process if none is running.
+    public static func open(
+        _ options: Options, port: Int, version: String, verbose: Bool
+    ) async throws {
+        let cfg = try await configure(options)
+        let url = reviewURL(port: port, cfg: cfg, options: options)
+        if let running = await probe(port: port) {
+            if running != version {
+                say("gandalf: warning: the daemon is \(running) but this is \(version); "
+                    + "restart it with `gandalf start` to update")
+            }
+            say("gandalf: \(url)")
+            await openBrowser(url)
+            return
+        }
+        say("gandalf: no daemon on port \(port), so starting one here; Ctrl-C stops it")
+        let server = try await bind(port: port, version: version, verbose: verbose)
+        say("gandalf: serving on http://127.0.0.1:\(port)")
+        say("gandalf: \(url)")
+        await openBrowser(url)
+        await server.serve()
+    }
+
+    private static func bind(port: Int, version: String, verbose: Bool) async throws -> Server {
+        Logger.verbose = verbose
+        let daemon = Daemon(version: version, recents: Recents(file: Recents.defaultFile))
+        do {
+            return try await Server(handler: daemon, port: port)
+        } catch {
+            if let running = await probe(port: port) {
+                throw ExitError("error: gandalf \(running) is already running on port \(port)")
+            }
+            throw ExitError("error: cannot bind port \(port): \(error)")
+        }
+    }
+
+    /// The version of the gandalf daemon on `port`, or nil if none answers.
+    static func probe(port: Int) async -> String? {
+        guard let url = URL(string: "http://127.0.0.1:\(port)/api/hello") else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 2
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let hello = try? JSON.parse(data)
+        else {
+            return nil
+        }
+        return hello["gandalf"].stringValue
+    }
+
+    private static func say(_ line: String) {
+        FileHandle.standardOutput.write(Data((line + "\n").utf8))
+    }
+
+    /// Failures are silent; the printed URL is the fallback.
+    static func openBrowser(_ url: String) async {
         #if os(macOS)
         let opener = ["open", url]
         #else
         let opener = ["xdg-open", url]
         #endif
-        // Unstructured, so serving doesn't wait on it; failures are silent.
-        Task {
-            _ = try? await Subprocess.run(
-                .name(opener[0]),
-                arguments: Arguments(Array(opener.dropFirst())),
-                output: .discarded
-            )
-        }
+        _ = try? await Subprocess.run(
+            .name(opener[0]),
+            arguments: Arguments(Array(opener.dropFirst())),
+            output: .discarded
+        )
     }
 }

@@ -7,8 +7,20 @@ const $ = (sel) => document.querySelector(sel);
 const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC_MAP[c]);
 
+// The page's path is the repo under review, and its query carries the
+// daemon's per-repo options; every API call passes both along.
+function apiURL(path) {
+  const page = new URLSearchParams(location.search);
+  const params = [['repo', decodeURIComponent(location.pathname)]];
+  for (const key of ['base', 'stateDir']) {
+    if (page.has(key)) params.push([key, page.get(key)]);
+  }
+  const extra = params.map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+  return path + (path.includes('?') ? '&' : '?') + extra;
+}
+
 async function api(path, opts) {
-  const res = await fetch(path, opts);
+  const res = await fetch(apiURL(path), opts);
   let data = null;
   try { data = await res.json(); } catch (_) { /* non-JSON body */ }
   if (!res.ok) throw new Error((data && data.error) || res.status + ' ' + res.statusText);

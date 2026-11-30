@@ -3,13 +3,13 @@ import NIOCore
 import NIOHTTP1
 import NIOPosix
 
-/// Loopback-only HTTP/1.1 server in front of a `Router`. Each connection is
+/// Loopback-only HTTP/1.1 server in front of a `RequestHandler`. Each connection is
 /// a task that answers its requests in order; connections run concurrently.
 public final class Server: Sendable {
     typealias Connection =
         NIOAsyncChannel<HTTPServerRequestPart, HTTPServerResponsePart>
 
-    public let router: Router
+    public let handler: any RequestHandler
     public let port: Int
     private let channel: any Channel
     /// Accepts connections until `shutdown`.
@@ -21,7 +21,7 @@ public final class Server: Sendable {
 
     /// Binds 127.0.0.1:`port` and starts serving; throws if that port is
     /// taken.
-    public init(router: Router, port: Int) async throws {
+    public init(handler: any RequestHandler, port: Int) async throws {
         let listener: NIOAsyncChannel<Connection, Never>
         do {
             listener = try await ServerBootstrap(
@@ -40,7 +40,7 @@ public final class Server: Sendable {
         } catch {
             throw BindError(description: "\(error)")
         }
-        self.router = router
+        self.handler = handler
         self.port = listener.channel.localAddress?.port ?? port
         channel = listener.channel
         serving = Task {
@@ -49,7 +49,7 @@ public final class Server: Sendable {
                     try await withThrowingDiscardingTaskGroup { group in
                         for try await connection in inbound {
                             group.addTask {
-                                await Self.serve(connection, router: router)
+                                await Self.serve(connection, handler: handler)
                             }
                         }
                     }
@@ -62,18 +62,6 @@ public final class Server: Sendable {
         }
     }
 
-    /// Binds `preferred`, or the next free port after it (up to 50 tries).
-    public static func bindingNextFree(
-        router: Router, from preferred: Int
-    ) async -> Server? {
-        for candidate in preferred..<(preferred + 50) {
-            if let server = try? await Server(router: router, port: candidate) {
-                return server
-            }
-        }
-        return nil
-    }
-
     /// Returns once the server stops.
     public func serve() async {
         await serving.value
@@ -84,7 +72,7 @@ public final class Server: Sendable {
         try? await channel.close()
     }
 
-    private static func serve(_ connection: Connection, router: Router) async {
+    private static func serve(_ connection: Connection, handler: any RequestHandler) async {
         do {
             try await connection.executeThenClose { inbound, outbound in
                 var head: HTTPRequestHead?
@@ -104,7 +92,7 @@ public final class Server: Sendable {
                         guard let request = head else { continue }
                         head = nil
                         let keepAlive = try await answer(
-                            request, body: body, router: router,
+                            request, body: body, handler: handler,
                             outbound: outbound
                         )
                         body = Data()
@@ -126,7 +114,7 @@ public final class Server: Sendable {
     /// Handles one request and writes its response; returns whether the
     /// connection stays open.
     private static func answer(
-        _ head: HTTPRequestHead, body: Data, router: Router,
+        _ head: HTTPRequestHead, body: Data, handler: any RequestHandler,
         outbound: NIOAsyncChannelOutboundWriter<HTTPServerResponsePart>
     ) async throws -> Bool {
         var headers: [String: String] = [:]
@@ -139,7 +127,7 @@ public final class Server: Sendable {
         )
         let summary = "\(request.method) \(request.uri)"
         let started = DispatchTime.now()
-        let response = await router.handle(request)
+        let response = await handler.handle(request)
         RequestLog.log(summary, response: response, started: started)
 
         var responseHeaders = HTTPHeaders()
@@ -148,6 +136,9 @@ public final class Server: Sendable {
             name: "Content-Length", value: String(response.body.count)
         )
         responseHeaders.add(name: "Cache-Control", value: "no-store")
+        for (name, value) in response.headers {
+            responseHeaders.add(name: name, value: value)
+        }
         if !head.isKeepAlive {
             responseHeaders.add(name: "Connection", value: "close")
         }
