@@ -6,7 +6,7 @@ import GandalfCore
 struct Gandalf: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "gandalf",
-        abstract: "Gandalf — local review UI",
+        abstract: "Gandalf - local code review",
         version: version
     )
 
