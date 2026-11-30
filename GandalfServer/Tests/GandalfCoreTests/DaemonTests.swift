@@ -68,7 +68,10 @@ import Testing
         let recents = await daemon.get("/api/recents")
         let entry: JSON = .object(["branch": .string("main"), "path": .string(root)])
         #expect(recents.json == .object(["repos": .array([entry])]))
-        #expect(await daemon.get("/api/hello").json == .object(["gandalf": .string("1.2.3")]))
+        let hello = await daemon.get("/api/hello").json
+        #expect(hello["gandalf"] == .string("1.2.3"))
+        #expect(hello["pid"].intValue == Int(ProcessInfo.processInfo.processIdentifier))
+        #expect(hello["cwd"] == .string(FileManager.default.currentDirectoryPath))
     }
 
     @Test func routesAPICallsByRepo() async throws {

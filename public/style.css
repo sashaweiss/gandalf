@@ -1011,6 +1011,7 @@ section.file.collapsed .elsewhere { display: none; }
   padding: 6px 10px;
 }
 .picker-error { color: var(--danger); }
+#picker-daemon { margin-top: 28px; font-size: 13px; }
 #picker-recents { list-style: none; margin: 0; padding: 0; }
 #picker-recents a {
   display: flex;

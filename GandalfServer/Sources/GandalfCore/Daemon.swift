@@ -67,7 +67,11 @@ public final class Daemon: RequestHandler {
     private func api(_ req: Request) async -> Response {
         switch req.path {
         case "/api/hello":
-            return .json(.object(["gandalf": .string(version)]))
+            return .json(.object([
+                "gandalf": .string(version),
+                "pid": .int(Int(ProcessInfo.processInfo.processIdentifier)),
+                "cwd": .string(FileManager.default.currentDirectoryPath),
+            ]))
         case "/api/recents":
             var repos: [JSON] = []
             for repo in recents.list() {

@@ -52,3 +52,12 @@ fetch('/api/recents')
     $('#picker-empty').hidden = repos.length > 0;
   })
   .catch(() => { $('#picker-empty').hidden = false; });
+
+fetch('/api/hello')
+  .then((res) => res.json())
+  .then(({ gandalf, pid, cwd }) => {
+    const daemon = $('#picker-daemon');
+    daemon.textContent = `gandalf ${gandalf} · pid ${pid} · started in ${cwd}`;
+    daemon.hidden = false;
+  })
+  .catch(() => { /* informational only */ });

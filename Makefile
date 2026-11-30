@@ -5,11 +5,9 @@
 # }
 IDENTITY := release-identity.json
 
-.PHONY: all build test release
+.PHONY: install test release
 
-all: test build
-
-build:
+install:
 	swift build --package-path GandalfServer -c release
 
 # Set SCRATCH to build the Swift tests somewhere other than .build.
