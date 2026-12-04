@@ -1,6 +1,15 @@
 {
-  "originHash" : "753a11cf77ffd7f7c70d9ee399089c2c125b405cf024ec4bd9b3460a4eb7489f",
+  "originHash" : "83d3848386daca648b42c5cf137d44538eaed9f171f7e4bb19619cf3e1c0594a",
   "pins" : [
+    {
+      "identity" : "allez",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sashaweiss/allez.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "23a28464c7b481ef508326655c3e43433401cb87"
+      }
+    },
     {
       "identity" : "swift-argument-parser",
       "kind" : "remoteSourceControl",
