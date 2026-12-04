@@ -27,6 +27,9 @@ test:
 VERBOSE :=
 
 # Extra gandalf-release flags go in ARGS, e.g. `make release ARGS=--dry-run`.
+# Build and run separately, not with `swift run` because `swiftly` may set env
+# vars that mess with xcodebuild.
 release:
-	@swift run $(if $(VERBOSE),,--quiet) --package-path GandalfRelease \
-		gandalf-release $(if $(VERBOSE),--verbose) $(ARGS)
+	@swift build $(if $(VERBOSE),,--quiet) --package-path GandalfRelease
+	@$$(swift build --package-path GandalfRelease --show-bin-path)/gandalf-release \
+		$(if $(VERBOSE),--verbose) $(ARGS)
