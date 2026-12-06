@@ -414,7 +414,7 @@ function threadHtml(c, comments, ui, readOnly) {
   } else if (!readOnly) {
     parts.push(`<div class="thread-foot"><button class="plain-link" data-reply="${esc(c.id)}">Reply</button></div>`);
   }
-  return `<div class="thread">${parts.join('')}</div>`;
+  return `<div class="thread" data-cid="${esc(c.id)}">${parts.join('')}</div>`;
 }
 
 // syntax.js is a separate script; guarded so the headless test harness can load app.js on its
@@ -848,7 +848,7 @@ function renderLost() {
     const replies = drafts.filter((r) => r.parentId === c.id);
     const excerpt = c.excerpt && c.excerpt.length
       ? `<pre class="cexcerpt">${esc(c.excerpt.join('\n'))}</pre>` : '';
-    return `<div class="lost-item">
+    return `<div class="lost-item" data-cid="${esc(c.id)}">
       <div class="lost-where"><code>${esc(c.file)}</code> · commit
         <code>${esc(c.commit.slice(0, 7))}</code><span class="spacer"></span>
         <button class="danger-link" data-ldel="${esc(c.id)}">Delete</button></div>
@@ -1161,11 +1161,69 @@ function openFinishDialog() {
     : 'No comments — finishing approves the changes as-is and checkpoints '
       + 'the review. Add an overall note below if you like.')
     + wipNote;
+  renderFinishComments();
   const ta = $('#finish-overall');
   ta.value = reviewLevelDrafts().map((c) => c.text).join('\n\n');
   $('#finish-dialog').showModal();
   ta.focus();
   ta.selectionStart = ta.selectionEnd = ta.value.length;
+}
+
+// Every thread in the review, listed in the finish dialog so it can be
+// checked before finishing; each entry jumps to its comment. Working-tree
+// comments come first in diff order, then each commit's.
+function renderFinishComments() {
+  const order = new Map(review.files.map((f, i) => [f.path, i]));
+  const rank = (c) => (surfaceOf(c) === 'worktree' ? 0 : 1);
+  const roots = drafts.filter((c) => !c.reviewLevel && !c.parentId).sort((a, b) =>
+    rank(a) - rank(b)
+    || surfaceOf(a).localeCompare(surfaceOf(b))
+    || (order.get(a.file) ?? Infinity) - (order.get(b.file) ?? Infinity)
+    || String(a.file).localeCompare(String(b.file))
+    || !!b.fileLevel - !!a.fileLevel
+    || (a.startLine || 0) - (b.startLine || 0));
+  const list = $('#finish-comments');
+  list.hidden = roots.length === 0;
+  list.innerHTML = roots.map((c) => {
+    const replies = drafts.filter((r) => r.parentId === c.id).length;
+    const where = c.commit ? ` · commit <code>${esc(c.commit.slice(0, 7))}</code>` : '';
+    const meta = (replies ? ` · ${replies} repl${replies === 1 ? 'y' : 'ies'}` : '')
+      + (c.wip ? ' · <span class="wip-note">unfinished</span>' : '');
+    const first = String(c.text).split('\n')[0];
+    return `<li><button data-jump="${esc(c.id)}" title="Show this comment">
+      <span class="fc-where"><code>${esc(c.file)}</code> · ${esc(rangeLabel(c))}${where}${meta}</span>
+      <span class="fc-text">${esc(first)}</span></button></li>`;
+  }).join('');
+}
+
+// Brings a comment thread on screen: switches to the view it lives in if
+// need be, unfolds its file, and scrolls to it.
+async function jumpToComment(id) {
+  const c = drafts.find((x) => x.id === id);
+  if (!c) return;
+  const surface = surfaceOf(c);
+  const lost = surface !== 'worktree' && lostCommits().has(c.commit);
+  const inDiff = () => review.files.some((f) => f.path === c.file);
+  if (!lost && (surface !== surfaceOfView(review.view) || !inDiff())) {
+    setViewKey(surface === 'worktree' ? '' : surface);
+    await load(false);
+  }
+  let el = null;
+  if (lost) {
+    el = $('#lost-comments').querySelector(`[data-cid="${CSS.escape(id)}"]`);
+  } else if (fileSections.has(c.file)) {
+    const ui = getUI(c.file);
+    if (ui.collapsed) {
+      ui.collapsed = false;
+      renderFile(c.file);
+    }
+    el = fileSections.get(c.file).querySelector(`[data-cid="${CSS.escape(id)}"]`);
+  }
+  if (!el) { toast('That comment is not in this diff.'); return; }
+  el.scrollIntoView({ block: 'center' });
+  el.classList.remove('flash');
+  void el.offsetWidth; // restart the animation on a repeat jump
+  el.classList.add('flash');
 }
 
 /* ------------------------------------------------------------ audit trail */
@@ -1595,6 +1653,15 @@ function wireEvents() {
     upsertOverallDraft($('#finish-overall').value));
   $('#btn-finish-confirm').addEventListener('click', submitReview);
   $('#btn-finish-cancel').addEventListener('click', () => $('#finish-dialog').close());
+  $('#finish-comments').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-jump]');
+    if (!btn) return;
+    // Saved now, not on the async close event, so a view switch's reload
+    // can't drop it.
+    upsertOverallDraft($('#finish-overall').value);
+    $('#finish-dialog').close();
+    jumpToComment(btn.dataset.jump);
+  });
   $('#finish-overall').addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();

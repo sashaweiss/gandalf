@@ -957,6 +957,45 @@ section.file.collapsed .elsewhere { display: none; }
   padding: 8px 10px;
   margin: 0 0 12px;
 }
+#finish-comments {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  max-height: 40vh;
+  overflow: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+}
+#finish-comments li + li { border-top: 1px solid var(--border-soft); }
+#finish-comments button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+#finish-comments button:hover { background: var(--comment-bg); }
+#finish-comments .fc-where { font-size: 12.5px; color: var(--muted); }
+#finish-comments .fc-where code { font-family: var(--mono); font-size: 12px; }
+#finish-comments .wip-note { color: var(--accent); }
+#finish-comments .fc-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A comment just jumped to from the finish dialog. */
+@keyframes comment-flash {
+  from { box-shadow: 0 0 0 3px var(--comment-border); }
+  to { box-shadow: 0 0 0 3px transparent; }
+}
+.flash { animation: comment-flash 1.6s ease-out; border-radius: 6px; }
 #finish-dialog .form-hint { color: var(--muted); font-size: 12.5px; margin-right: auto; }
 .dialog-sub { color: var(--muted); margin: 0 0 10px; font-size: 14px; }
 .dialog-sub code { font-family: var(--mono); font-size: 13px; }
