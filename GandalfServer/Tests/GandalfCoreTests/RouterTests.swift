@@ -83,6 +83,22 @@ import Testing
         #expect(await router.handle(Request(method: "PUT", uri: "/api/status", headers: ["host": "localhost"])).status == 501)
     }
 
+    @Test func hugeDiffsAreTooLarge() async throws {
+        let (repo, router) = try await makeRepo()
+        defer { withExtendedLifetime(repo) {} }
+        let lines = (0...maxDiffLines).map { "line \($0)\n" }.joined()
+        try repo.write("huge.txt", lines)
+        try await repo.git(["add", "huge.txt"])
+        try repo.write("huge-untracked.txt", lines)
+        let files = await router.get("/api/review").json["files"].arrayValue!
+        for path in ["huge.txt", "huge-untracked.txt"] {
+            let f = try #require(files.first { $0["path"] == .string(path) })
+            #expect(f["tooLarge"] == .bool(true))
+            #expect(f["hunks"] == .array([]))
+            #expect(f["additions"] == .int(maxDiffLines + 1))
+        }
+    }
+
     @Test func reviewPayloadShape() async throws {
         let (repo, router) = try await makeRepo()
         defer { withExtendedLifetime(repo) {} }

@@ -582,8 +582,9 @@ function buildFileSection(file, comments, ui, opts) {
   const pathHtml = file.status === 'renamed'
     ? `${esc(file.oldPath)} <span class="arrow">→</span> ${esc(file.path)}`
     : esc(file.path);
-  const chip = (file.binary || file.status !== 'modified')
-    ? `<span class="file-status ${file.status}">${file.binary ? 'binary' : esc(file.status)}</span>`
+  const chipText = file.tooLarge ? 'too large' : file.binary ? 'binary' : file.status;
+  const chip = (file.tooLarge || file.binary || file.status !== 'modified')
+    ? `<span class="file-status ${file.status}">${esc(chipText)}</span>`
     : '';
 
   const viewed = !readOnly && !!file.viewed;
@@ -615,7 +616,9 @@ function buildFileSection(file, comments, ui, opts) {
       strip.push(formBoxHtml(ui));
     }
     if (strip.length) parts.push(`<div class="file-comments">${strip.join('')}</div>`);
-    if (file.binary) {
+    if (file.tooLarge) {
+      parts.push(`<div class="file-note">Diff too large to render.</div>`);
+    } else if (file.binary) {
       parts.push(`<div class="file-note">Binary file — not rendered.</div>`);
     } else if (!file.hunks.length) {
       const note = file.status === 'renamed' ? 'Renamed with no content changes.'

@@ -4,6 +4,9 @@ import Foundation
 public let stateDirName = ".gandalf"
 /// Beyond this, skip content/expansion support.
 public let maxFileBytes = 5 * 1024 * 1024
+/// Beyond this many diff lines in one file, send no hunks; the UI can't
+/// render them without hanging.
+public let maxDiffLines = 10_000
 
 // MARK: - Model
 
@@ -86,6 +89,7 @@ public struct DiffFile: Equatable, Sendable {
     public var hunks: [Hunk] = []
     public var newTotal: Int?
     public var untracked = false
+    /// Too big to render: no hunks are sent (see maxFileBytes, maxDiffLines).
     public var tooLarge = false
     /// "none", "partial" or "full"; nil where staging doesn't apply.
     public var stagedState: String?

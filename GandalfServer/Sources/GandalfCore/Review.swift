@@ -188,13 +188,20 @@ public enum Review {
                 }
             }
             files[idx].sig = String(h.finalize().hexString.prefix(16))
+
+            // After the signature, so Viewed still tracks the content.
+            if f.hunks.reduce(0, { $0 + $1.lines.count }) > maxDiffLines {
+                files[idx].hunks = []
+                files[idx].tooLarge = true
+            }
         }
 
         // Total line count of the new-side file, needed for "expand down"
-        // past the last hunk. Deleted/binary files have nothing to expand into.
+        // past the last hunk. Deleted/binary/too-large files have nothing to
+        // expand into.
         for idx in files.indices {
             let f = files[idx]
-            if f.status == "deleted" || f.binary || f.newTotal != nil { continue }
+            if f.status == "deleted" || f.binary || f.tooLarge || f.newTotal != nil { continue }
             let data = try? await fileBytes(cfg, rel: f.path ?? "", rev: rev)
             if let data {
                 files[idx].newTotal = Diff.countLines(data)
