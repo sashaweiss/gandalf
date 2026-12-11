@@ -8,7 +8,7 @@ struct Gandalf: AsyncParsableCommand {
         commandName: "gandalf",
         abstract: "Gandalf — local review UI",
         version: version,
-        subcommands: [Start.self, Open.self]
+        subcommands: [Start.self, Open.self],
     )
 }
 
@@ -22,7 +22,7 @@ struct DaemonOptions: ParsableArguments {
 
 struct Start: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Run the daemon that serves reviews for every repository."
+        abstract: "Run the daemon that serves reviews for every repository.",
     )
 
     @OptionGroup var daemon: DaemonOptions
@@ -36,25 +36,25 @@ struct Start: AsyncParsableCommand {
 
 struct Open: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Open a repository's review in the browser, starting the daemon if needed."
+        abstract: "Open a repository's review in the browser, starting the daemon if needed.",
     )
 
     @Option(
         help: ArgumentHelp("path to repository to review (default: the cwd)", valueName: "dir"),
-        completion: .directory
+        completion: .directory,
     )
     var repo: String?
 
     @Option(
         help: ArgumentHelp("ref to diff the working tree against", valueName: "ref"),
-        completion: .shellCommand("git for-each-ref --format='%(refname:short)' 2>/dev/null")
+        completion: .shellCommand("git for-each-ref --format='%(refname:short)' 2>/dev/null"),
     )
     var base = "HEAD"
 
     @Option(
         name: .customLong("state-dir"),
         help: ArgumentHelp("where review state lives (default: <repo root>/.gandalf)", valueName: "dir"),
-        completion: .directory
+        completion: .directory,
     )
     var stateDir: String?
 
@@ -67,7 +67,10 @@ struct Open: AsyncParsableCommand {
         options.stateDir = stateDir
         try await exiting {
             try await App.open(
-                options, port: daemon.port, version: version, verbose: daemon.verbose
+                options,
+                port: daemon.port,
+                version: version,
+                verbose: daemon.verbose,
             )
         }
     }

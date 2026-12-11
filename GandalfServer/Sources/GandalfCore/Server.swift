@@ -25,7 +25,7 @@ public final class Server: Sendable {
         let listener: NIOAsyncChannel<Connection, Never>
         do {
             listener = try await ServerBootstrap(
-                group: .singletonMultiThreadedEventLoopGroup
+                group: .singletonMultiThreadedEventLoopGroup,
             )
             .serverChannelOption(.socketOption(.so_reuseaddr), value: 1)
             .bind(host: "127.0.0.1", port: port) { channel in
@@ -33,7 +33,7 @@ public final class Server: Sendable {
                     try channel.pipeline.syncOperations
                         .configureHTTPServerPipeline(withErrorHandling: true)
                     return try Connection(
-                        wrappingChannelSynchronously: channel
+                        wrappingChannelSynchronously: channel,
                     )
                 }
             }
@@ -83,17 +83,21 @@ public final class Server: Sendable {
                         head = next
                         body = Data()
                     case .body(var buffer):
-                        if let bytes = buffer.readBytes(
-                            length: buffer.readableBytes
-                        ) {
+                        if
+                            let bytes = buffer.readBytes(
+                                length: buffer.readableBytes,
+                            )
+                        {
                             body.append(contentsOf: bytes)
                         }
                     case .end:
                         guard let request = head else { continue }
                         head = nil
                         let keepAlive = try await answer(
-                            request, body: body, handler: handler,
-                            outbound: outbound
+                            request,
+                            body: body,
+                            handler: handler,
+                            outbound: outbound,
                         )
                         body = Data()
                         if !keepAlive {
@@ -114,16 +118,20 @@ public final class Server: Sendable {
     /// Handles one request and writes its response; returns whether the
     /// connection stays open.
     private static func answer(
-        _ head: HTTPRequestHead, body: Data, handler: any RequestHandler,
-        outbound: NIOAsyncChannelOutboundWriter<HTTPServerResponsePart>
+        _ head: HTTPRequestHead,
+        body: Data,
+        handler: any RequestHandler,
+        outbound: NIOAsyncChannelOutboundWriter<HTTPServerResponsePart>,
     ) async throws -> Bool {
         var headers: [String: String] = [:]
         for (name, value) in head.headers {
             headers[name.lowercased()] = value
         }
         let request = Request(
-            method: head.method.rawValue, uri: head.uri, headers: headers,
-            body: body
+            method: head.method.rawValue,
+            uri: head.uri,
+            headers: headers,
+            body: body,
         )
         let summary = "\(request.method) \(request.uri)"
         let started = DispatchTime.now()
@@ -133,7 +141,8 @@ public final class Server: Sendable {
         var responseHeaders = HTTPHeaders()
         responseHeaders.add(name: "Content-Type", value: response.contentType)
         responseHeaders.add(
-            name: "Content-Length", value: String(response.body.count)
+            name: "Content-Length",
+            value: String(response.body.count),
         )
         responseHeaders.add(name: "Cache-Control", value: "no-store")
         for (name, value) in response.headers {
@@ -145,7 +154,7 @@ public final class Server: Sendable {
         let responseHead = HTTPResponseHead(
             version: head.version,
             status: HTTPResponseStatus(statusCode: response.status),
-            headers: responseHeaders
+            headers: responseHeaders,
         )
         do {
             // One write, so the client can't see a complete response (and
@@ -166,11 +175,13 @@ public final class Server: Sendable {
 /// One line per request: routine ones only when verbose, failures always.
 private enum RequestLog {
     static func log(
-        _ summary: String, response: Response, started: DispatchTime
+        _ summary: String,
+        response: Response,
+        started: DispatchTime,
     ) {
         let elapsed =
             (DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds)
-            / 1_000_000
+                / 1_000_000
         let line = "\(summary) → \(response.status), "
             + "\(response.body.count) bytes, \(elapsed) ms"
         switch response.status {

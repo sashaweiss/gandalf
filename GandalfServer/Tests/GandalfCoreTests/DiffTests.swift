@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import GandalfCore
 
-@Suite struct DiffTests {
+@Suite
+struct DiffTests {
     /// The expected parse was captured from the original implementation,
     /// which omitted the fields this one always emits.
     static func normalized(_ expected: JSON) -> JSON {
@@ -20,13 +21,15 @@ import Testing
         })
     }
 
-    @Test func parsesSampleDiff() throws {
+    @Test
+    func parsesSampleDiff() throws {
         let files = Diff.parseUnifiedDiff(try Fixtures.text("sample.diff"))
         let expected = Self.normalized(try Fixtures.json("sample.diff.json"))
         #expect(JSON.array(files.map { $0.json }) == expected)
     }
 
-    @Test func hunkSignaturesAreStable() throws {
+    @Test
+    func hunkSignaturesAreStable() throws {
         let files = Diff.parseUnifiedDiff(try Fixtures.text("sample.diff"))
         let expected = try Fixtures.json("sample.sigs.json")
         for f in files {
@@ -35,7 +38,8 @@ import Testing
         }
     }
 
-    @Test func unquotesGitPaths() {
+    @Test
+    func unquotesGitPaths() {
         #expect(Diff.unquoteGitPath("plain/path.txt") == "plain/path.txt")
         #expect(Diff.unquoteGitPath(#""a\tb""#) == "a\tb")
         #expect(Diff.unquoteGitPath(#""q\"uote""#) == "q\"uote")
@@ -45,14 +49,16 @@ import Testing
         #expect(Diff.unquoteGitPath("\"") == "\"")
     }
 
-    @Test func headerFallbackForQuotedPaths() {
+    @Test
+    func headerFallbackForQuotedPaths() {
         let files = Diff.parseUnifiedDiff("diff --git \"a/quoted mode.sh\" \"b/quoted mode.sh\"\nold mode 100644\nnew mode 100755\n")
         #expect(files[0].path == "quoted mode.sh")
         let plain = Diff.parseUnifiedDiff("diff --git a/x/y b/x/y\nold mode 100644\nnew mode 100755\n")
         #expect(plain[0].path == "x/y")
     }
 
-    @Test func hunkHeaderVariants() {
+    @Test
+    func hunkHeaderVariants() {
         let one = Diff.parseUnifiedDiff("diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n")
         #expect(one[0].hunks[0].oldCount == 1 && one[0].hunks[0].newCount == 1)
         #expect(one[0].hunks[0].section == "")
@@ -62,12 +68,14 @@ import Testing
         #expect(sect[0].hunks[0].section == "func f() {")
     }
 
-    @Test func crlfLinesStayIntact() {
+    @Test
+    func crlfLinesStayIntact() {
         let files = Diff.parseUnifiedDiff("diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\r\n+b\r\n")
         #expect(files[0].hunks[0].lines.map { $0.text } == ["a\r", "b\r"])
     }
 
-    @Test func countsAndSplitsLines() {
+    @Test
+    func countsAndSplitsLines() {
         #expect(Diff.countLines(Data()) == 0)
         #expect(Diff.countLines(Data("a\n".utf8)) == 1)
         #expect(Diff.countLines(Data("a\nb".utf8)) == 2)
@@ -78,7 +86,8 @@ import Testing
         #expect(Diff.splitLines(Data("a\r\n".utf8)) == ["a\r"])
     }
 
-    @Test func synthesizesUntrackedFiles() throws {
+    @Test
+    func synthesizesUntrackedFiles() throws {
         let tmp = try TempDir()
         try tmp.write("t.txt", "one\ntwo\n")
         try tmp.write("b.bin", "x\u{0}y")
@@ -93,7 +102,8 @@ import Testing
         #expect(Diff.synthesizeUntracked(repo: tmp.path, rel: "missing") == nil)
     }
 
-    @Test func skipsStateDirUntracked() {
+    @Test
+    func skipsStateDirUntracked() {
         #expect(Diff.skipUntracked(".gandalf/x", skipPrefixes: []))
         #expect(Diff.skipUntracked("a/.gandalf/x", skipPrefixes: []))
         #expect(!Diff.skipUntracked("a/.gandalfx", skipPrefixes: []))
@@ -102,7 +112,8 @@ import Testing
         #expect(!Diff.skipUntracked("statex", skipPrefixes: ["state"]))
     }
 
-    @Test func fileJSONShape() {
+    @Test
+    func fileJSONShape() {
         var f = DiffFile()
         f.path = "p"
         f.stagedState = "none"
@@ -110,8 +121,20 @@ import Testing
         f.viewedKey = "p"
         f.viewed = false
         #expect(f.json.objectValue!.keys.sorted() == [
-            "additions", "binary", "deletions", "hunks", "newTotal", "oldPath", "path",
-            "sig", "stagedState", "status", "tooLarge", "untracked", "viewed", "viewedKey",
+            "additions",
+            "binary",
+            "deletions",
+            "hunks",
+            "newTotal",
+            "oldPath",
+            "path",
+            "sig",
+            "stagedState",
+            "status",
+            "tooLarge",
+            "untracked",
+            "viewed",
+            "viewedKey",
         ])
         f.stagedState = nil
         #expect(f.json["stagedState"] == .null)

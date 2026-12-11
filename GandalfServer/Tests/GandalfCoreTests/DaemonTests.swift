@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import GandalfCore
 
-@Suite struct DaemonTests {
+@Suite
+struct DaemonTests {
     func makeDaemon() async throws -> (FixtureRepo, TempDir, Daemon) {
         let repo = try await FixtureRepo()
         try repo.write("a.txt", "a\n")
@@ -14,7 +15,8 @@ import Testing
         return (repo, config, Daemon(version: "1.2.3", recents: recents))
     }
 
-    @Test func servesTheEmbeddedUI() async throws {
+    @Test
+    func servesTheEmbeddedUI() async throws {
         let (repo, config, daemon) = try await makeDaemon()
         defer { withExtendedLifetime((repo, config)) {} }
         let picker = await daemon.get("/")
@@ -28,13 +30,14 @@ import Testing
     }
 
     /// Every file in the repo's `public/` is compiled in and served as is.
-    @Test func embedsAllOfPublic() async throws {
+    @Test
+    func embedsAllOfPublic() async throws {
         let publicDir = URL(filePath: #filePath)
             .deletingLastPathComponent()
             .appending(path: "../../../public")
             .standardized.path
         let names = try FileManager.default.contentsOfDirectory(atPath: publicDir)
-            .filter { !$0.hasPrefix(".") }  // e.g. .DS_Store
+            .filter { !$0.hasPrefix(".") } // e.g. .DS_Store
         #expect(Set(names) == Set(uiFiles.keys))
         let (repo, config, daemon) = try await makeDaemon()
         defer { withExtendedLifetime((repo, config)) {} }
@@ -46,7 +49,8 @@ import Testing
         }
     }
 
-    @Test func servesRepoPagesAndRecordsRecents() async throws {
+    @Test
+    func servesRepoPagesAndRecordsRecents() async throws {
         let (repo, config, daemon) = try await makeDaemon()
         defer { withExtendedLifetime((repo, config)) {} }
         let root = repo.config().repo
@@ -74,7 +78,8 @@ import Testing
         #expect(hello["cwd"] == .string(FileManager.default.currentDirectoryPath))
     }
 
-    @Test func routesAPICallsByRepo() async throws {
+    @Test
+    func routesAPICallsByRepo() async throws {
         let (repo, config, daemon) = try await makeDaemon()
         defer { withExtendedLifetime((repo, config)) {} }
         let root = repo.config().repo
@@ -86,7 +91,8 @@ import Testing
 
         let state = Paths.join(config.path, "state")
         let drafts = await daemon.post(
-            "/api/drafts?repo=\(root)&stateDir=\(state)", .object(["drafts": .array([])])
+            "/api/drafts?repo=\(root)&stateDir=\(state)",
+            .object(["drafts": .array([])]),
         )
         #expect(drafts.status == 200)
         #expect(Paths.isDirectory(Paths.join(state, "branches")))
@@ -96,7 +102,8 @@ import Testing
         #expect(based.status == 500 && based.text.contains("unknown base ref 'nope'"))
     }
 
-    @Test func recentsAreCappedAndDeduplicated() throws {
+    @Test
+    func recentsAreCappedAndDeduplicated() throws {
         let config = try TempDir()
         let recents = Recents(file: Paths.join(config.path, "recents.json"))
         for i in 0..<25 {

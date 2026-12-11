@@ -2,8 +2,10 @@ import Foundation
 import Testing
 @testable import GandalfCore
 
-@Suite struct RequestParsingTests {
-    @Test func pathAndQuery() async {
+@Suite
+struct RequestParsingTests {
+    @Test
+    func pathAndQuery() async {
         let r = Request(method: "GET", uri: "/api/review?since=2&ws=1&empty=&a=x+y%2Fz&a=2#frag")
         #expect(r.path == "/api/review")
         #expect(r.queryValue("since") == "2")
@@ -15,7 +17,8 @@ import Testing
         #expect(Request(method: "GET", uri: "/api/file?path=dir%20with%20space%2Fx.txt").queryValue("path") == "dir with space/x.txt")
     }
 
-    @Test func hostAndOriginChecks() async {
+    @Test
+    func hostAndOriginChecks() async {
         #expect(Router.hostIsLoopback("127.0.0.1:4633"))
         #expect(Router.hostIsLoopback("localhost"))
         #expect(Router.hostIsLoopback("[::1]:4633"))
@@ -31,26 +34,27 @@ import Testing
     }
 }
 
-@Suite struct RouterTests {
+@Suite
+struct RouterTests {
     /// A repo with one commit, a staged + unstaged edit, a deletion, a rename,
     /// a binary change and an untracked file.
     static let original = """
-        import Foundation
+    import Foundation
 
-        func greet() {
-            print("hi")
-        }
+    func greet() {
+        print("hi")
+    }
 
-        func a() {}
-        func b() {}
-        func c() {}
-        func d() {}
-        func e() {}
-        func f() {}
+    func a() {}
+    func b() {}
+    func c() {}
+    func d() {}
+    func e() {}
+    func f() {}
 
-        func other() {}
+    func other() {}
 
-        """
+    """
     static let stagedEdit = original.replacingOccurrences(of: "print(\"hi\")", with: "print(\"hello\")")
     static let bothEdits = stagedEdit.replacingOccurrences(of: "func other() {}", with: "func other() { /* x */ }")
 
@@ -72,7 +76,8 @@ import Testing
         return (repo, Router(repo.config()))
     }
 
-    @Test func guardsNonLocalRequests() async throws {
+    @Test
+    func guardsNonLocalRequests() async throws {
         let (repo, router) = try await makeRepo()
         defer { withExtendedLifetime(repo) {} }
         let host = await router.handle(Request(method: "GET", uri: "/api/status", headers: ["host": "evil:1"]))
@@ -83,7 +88,8 @@ import Testing
         #expect(await router.handle(Request(method: "PUT", uri: "/api/status", headers: ["host": "localhost"])).status == 501)
     }
 
-    @Test func hugeDiffsAreTooLarge() async throws {
+    @Test
+    func hugeDiffsAreTooLarge() async throws {
         let (repo, router) = try await makeRepo()
         defer { withExtendedLifetime(repo) {} }
         let lines = (0...maxDiffLines).map { "line \($0)\n" }.joined()
@@ -99,20 +105,32 @@ import Testing
         }
     }
 
-    @Test func reviewPayloadShape() async throws {
+    @Test
+    func reviewPayloadShape() async throws {
         let (repo, router) = try await makeRepo()
         defer { withExtendedLifetime(repo) {} }
         let r = await router.get("/api/review?ctx=3")
         #expect(r.status == 200)
         let o = try #require(r.json.objectValue)
         #expect(o.keys.sorted() == [
-            "allChanges", "base", "branch", "commits", "drafts", "files", "fingerprint", "head",
-            "ignoreWhitespace", "lostCommits", "repo", "revisions", "view",
+            "allChanges",
+            "base",
+            "branch",
+            "commits",
+            "drafts",
+            "files",
+            "fingerprint",
+            "head",
+            "ignoreWhitespace",
+            "lostCommits",
+            "repo",
+            "revisions",
+            "view",
         ])
         #expect(o["branch"] == .string("main"))
         #expect(o["view"]?["kind"] == .string("base"))
-        #expect(o["allChanges"] == .null)  // on the default branch
-        #expect(o["commits"] == .array([]))  // nothing beyond the branch point
+        #expect(o["allChanges"] == .null) // on the default branch
+        #expect(o["commits"] == .array([])) // nothing beyond the branch point
         let files = o["files"]!.arrayValue!
         #expect(files.map { $0["path"].stringValue! } == ["docs/gone.txt", "docs/new.txt", "img.bin", "src/main.swift", "untracked.txt"])
         let byPath = Dictionary(uniqueKeysWithValues: files.map { ($0["path"].stringValue!, $0) })
@@ -140,7 +158,8 @@ import Testing
         #expect(status["head"] == o["head"])
     }
 
-    @Test func whitespaceModeAndFileEndpoint() async throws {
+    @Test
+    func whitespaceModeAndFileEndpoint() async throws {
         let (repo, router) = try await makeRepo()
         defer { withExtendedLifetime(repo) {} }
         try repo.write("ws.txt", "a\n")
@@ -164,7 +183,8 @@ import Testing
         #expect(atInitial["lines"].arrayValue?[3] == .string("    print(\"hi\")"))
     }
 
-    @Test func draftsViewedAndReanchoring() async throws {
+    @Test
+    func draftsViewedAndReanchoring() async throws {
         let (repo, router) = try await makeRepo()
         defer { withExtendedLifetime(repo) {} }
         let drafts = try JSON.parse(#"""
@@ -200,7 +220,8 @@ import Testing
         #expect(await router.post("/api/viewed", .object(["path": .int(1)])).status == 400)
     }
 
-    @Test func submitSinceAndWipe() async throws {
+    @Test
+    func submitSinceAndWipe() async throws {
         let (repo, router) = try await makeRepo()
         defer { withExtendedLifetime(repo) {} }
         let comments = try JSON.parse(#"""
@@ -251,7 +272,8 @@ import Testing
         #expect(await router.post("/api/reset-history", .object(["scope": .string("nope")])).status == 400)
     }
 
-    @Test func commitViewsAndPinnedComments() async throws {
+    @Test
+    func commitViewsAndPinnedComments() async throws {
         let (repo, router) = try await makeRepo()
         defer { withExtendedLifetime(repo) {} }
         try await repo.git(["checkout", "-q", "-b", "feature"])
@@ -294,7 +316,8 @@ import Testing
         #expect(await router.get("/api/revision?n=1").json["view"]["commit"] == .string(sha))
     }
 
-    @Test func stagingRoundTrip() async throws {
+    @Test
+    func stagingRoundTrip() async throws {
         let (repo, router) = try await makeRepo()
         defer { withExtendedLifetime(repo) {} }
         let before = await router.get("/api/review?ctx=3").json["files"].arrayValue!.first { $0["path"] == .string("src/main.swift") }!
@@ -321,8 +344,9 @@ import Testing
         #expect(await router.post("/api/stage", .object(["action": .string("stage-hunk"), "path": .string("x")])).text == #"{"error":"missing hunk"}"#)
     }
 
-    @Test func gitFailuresSurfaceAsErrors() async throws {
-        let repo = try await FixtureRepo()  // no commits yet
+    @Test
+    func gitFailuresSurfaceAsErrors() async throws {
+        let repo = try await FixtureRepo() // no commits yet
         try repo.write("x.txt", "x\n")
         let router = Router(repo.config())
         let r = await router.get("/api/review")
@@ -335,7 +359,8 @@ import Testing
         #expect(badBody.text == #"{"error":"invalid JSON: expected a value at offset 0"}"#)
     }
 
-    @Test func detachedHeadBranchName() async throws {
+    @Test
+    func detachedHeadBranchName() async throws {
         let (repo, router) = try await makeRepo()
         defer { withExtendedLifetime(repo) {} }
         let sha = try await repo.git(["rev-parse", "--short", "HEAD"]).trimmed
@@ -343,7 +368,8 @@ import Testing
         #expect(await router.get("/api/review").json["branch"] == .string("detached-\(sha)"))
     }
 
-    @Test func stateDirInsideRepoIsExcluded() async throws {
+    @Test
+    func stateDirInsideRepoIsExcluded() async throws {
         let repo = try await FixtureRepo()
         try repo.write("a.txt", "a\n")
         _ = try await repo.commit("one")
@@ -361,8 +387,10 @@ import Testing
     }
 }
 
-@Suite struct AppTests {
-    @Test func configureFindsRepoFromOptions() async throws {
+@Suite
+struct AppTests {
+    @Test
+    func configureFindsRepoFromOptions() async throws {
         let repo = try await FixtureRepo()
         try repo.write("a.txt", "a\n")
         _ = try await repo.commit("one")

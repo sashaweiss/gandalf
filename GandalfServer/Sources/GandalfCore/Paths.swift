@@ -77,11 +77,11 @@ enum Paths {
     static func fileStat(_ path: String) -> Stat? {
         var st = stat()
         guard stat(path, &st) == 0 else { return nil }
-        #if os(Linux)
+#if os(Linux)
         let ns = Int(st.st_mtim.tv_sec) * 1_000_000_000 + Int(st.st_mtim.tv_nsec)
-        #else
+#else
         let ns = Int(st.st_mtimespec.tv_sec) * 1_000_000_000 + Int(st.st_mtimespec.tv_nsec)
-        #endif
+#endif
         return Stat(size: Int(st.st_size), mtimeNs: ns)
     }
 

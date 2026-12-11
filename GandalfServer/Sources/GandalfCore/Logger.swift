@@ -5,7 +5,7 @@ import Foundation
 public enum Logger {
     /// Whether debug lines (routine traffic) are shown. Set once, before the
     /// server starts.
-    nonisolated(unsafe) public static var verbose = false
+    public nonisolated(unsafe) static var verbose = false
 
     /// Routine traffic: requests, git calls. Shown only when verbose.
     public static func debug(_ message: String) {
@@ -40,8 +40,10 @@ public enum Logger {
         localtime_r(&seconds, &local)
         return String(
             format: "%02d:%02d:%02d.%03d",
-            local.tm_hour, local.tm_min, local.tm_sec,
-            Int32(now.tv_usec / 1000)
+            local.tm_hour,
+            local.tm_min,
+            local.tm_sec,
+            Int32(now.tv_usec / 1000),
         )
     }
 }

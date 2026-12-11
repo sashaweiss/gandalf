@@ -2,15 +2,25 @@ import Foundation
 import Testing
 @testable import GandalfCore
 
-@Suite struct DraftsTests {
+@Suite
+struct DraftsTests {
     static func lineComment(
-        id: String, file: String, side: String = "new", start: Int, end: Int, excerpt: [String],
-        extra: [String: JSON] = [:]
+        id: String,
+        file: String,
+        side: String = "new",
+        start: Int,
+        end: Int,
+        excerpt: [String],
+        extra: [String: JSON] = [:],
     ) -> JSON {
         var o: [String: JSON] = [
-            "id": .string(id), "file": .string(file), "side": .string(side),
-            "startLine": .int(start), "endLine": .int(end),
-            "excerpt": .array(excerpt.map { .string($0) }), "text": .string("t"),
+            "id": .string(id),
+            "file": .string(file),
+            "side": .string(side),
+            "startLine": .int(start),
+            "endLine": .int(end),
+            "excerpt": .array(excerpt.map { .string($0) }),
+            "text": .string("t"),
         ]
         for (k, v) in extra { o[k] = v }
         return .object(o)
@@ -20,12 +30,15 @@ import Testing
         let tmp = try TempDir()
         for (rel, text) in files { try tmp.write(rel, text) }
         let cfg = ReviewConfig(
-            repo: Paths.resolve(tmp.path), base: "HEAD", stateRoot: Paths.join(tmp.path, ".gandalf")
+            repo: Paths.resolve(tmp.path),
+            base: "HEAD",
+            stateRoot: Paths.join(tmp.path, ".gandalf"),
         )
         return (tmp, cfg)
     }
 
-    @Test func newSideDraftsFollowQuotedLines() throws {
+    @Test
+    func newSideDraftsFollowQuotedLines() throws {
         let (tmp, cfg) = try worktree(["a.txt": "x\nalpha\nbeta\ngamma\nalpha\nbeta\n"])
         defer { withExtendedLifetime(tmp) {} }
         var drafts = [
@@ -48,7 +61,8 @@ import Testing
         #expect(try Drafts.reanchor(cfg, files: [], drafts: &drafts, view: .base(base: "b", all: nil)) == false)
     }
 
-    @Test func skipsRepliesFileLevelReviewLevelAndCommitPinned() throws {
+    @Test
+    func skipsRepliesFileLevelReviewLevelAndCommitPinned() throws {
         let (tmp, cfg) = try worktree(["a.txt": "x\n"])
         defer { withExtendedLifetime(tmp) {} }
         let original: [JSON] = [
@@ -62,7 +76,8 @@ import Testing
         #expect(drafts == original)
     }
 
-    @Test func commitViewLeavesNewSideDraftsAlone() throws {
+    @Test
+    func commitViewLeavesNewSideDraftsAlone() throws {
         let (tmp, cfg) = try worktree(["a.txt": "x\n"])
         defer { withExtendedLifetime(tmp) {} }
         var drafts = [Self.lineComment(id: "n", file: "a.txt", start: 1, end: 1, excerpt: ["+nope"])]
@@ -71,7 +86,8 @@ import Testing
         #expect(drafts[0]["detached"].isNull)
     }
 
-    @Test func oldSideDraftsStayWhileDeletionsRemain() throws {
+    @Test
+    func oldSideDraftsStayWhileDeletionsRemain() throws {
         let (tmp, cfg) = try worktree([:])
         defer { withExtendedLifetime(tmp) {} }
         var file = DiffFile()
@@ -96,7 +112,7 @@ import Testing
         #expect(try Drafts.reanchor(cfg, files: [file, bin], drafts: &drafts, view: base))
         #expect(drafts[0]["detached"] == .bool(false))
         #expect(drafts[1]["detached"] == .bool(true))
-        #expect(drafts[2]["detached"].isNull)  // not this view's old side: untouched
+        #expect(drafts[2]["detached"].isNull) // not this view's old side: untouched
         #expect(drafts[3]["detached"].isNull)
         #expect(drafts[4]["detached"] == .bool(true))
         #expect(drafts[5]["detached"] == .bool(true))
@@ -108,7 +124,8 @@ import Testing
         #expect(again[2]["detached"].isNull)
     }
 
-    @Test func hunkPatchRebuildsUnifiedDiff() throws {
+    @Test
+    func hunkPatchRebuildsUnifiedDiff() throws {
         let hunk = try JSON.parse(#"""
         {"oldStart": 3, "oldCount": 2, "newStart": 3, "newCount": 2, "section": "", "lines": [
           {"t": "ctx", "old": 3, "new": 3, "text": "keep"},
@@ -123,7 +140,8 @@ import Testing
         }
     }
 
-    @Test func findOccurrences() {
+    @Test
+    func findOccurrences() {
         #expect(Drafts.findOccurrences(["a", "b", "a", "b"], ["a", "b"]) == [0, 2])
         #expect(Drafts.findOccurrences(["a"], ["a", "b"]) == [])
         #expect(Drafts.findOccurrences(["x"], []) == [])

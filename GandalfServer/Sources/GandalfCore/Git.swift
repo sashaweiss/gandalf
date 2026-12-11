@@ -23,7 +23,10 @@ public enum Git {
     /// `--no-optional-locks`, so a read-only `.git` mount works.
     @discardableResult
     public static func run(
-        _ repo: String, _ args: [String], input: Data? = nil, env: [String: String]? = nil
+        _ repo: String,
+        _ args: [String],
+        input: Data? = nil,
+        env: [String: String]? = nil,
     ) async throws -> Data {
         let started = DispatchTime.now()
         let arguments = ["--no-optional-locks", "-C", repo] + args
@@ -43,7 +46,7 @@ public enum Git {
                 environment: environment,
                 input: .data(input),
                 output: .data(limit: .max),
-                error: .data(limit: .max)
+                error: .data(limit: .max),
             )
             let status: Int32
             switch execution.terminationStatus {
@@ -53,8 +56,9 @@ public enum Git {
                 status = 128 + signal
             }
             result = Output(
-                status: status, stdout: execution.standardOutput,
-                stderr: execution.standardError
+                status: status,
+                stdout: execution.standardOutput,
+                stderr: execution.standardError,
             )
         } catch {
             Logger.error("git \(args.joined(separator: " ")): \(error)")
@@ -62,7 +66,7 @@ public enum Git {
         }
         let elapsed =
             (DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds)
-            / 1_000_000
+                / 1_000_000
         // Some calls fail by design (e.g. probing a ref), so a failure alone
         // isn't worth more than debug; slowness is.
         let line = "git \(args.joined(separator: " ")) → \(result.status), "
@@ -86,7 +90,9 @@ public enum Git {
     }
 
     public static func runText(
-        _ repo: String, _ args: [String], env: [String: String]? = nil
+        _ repo: String,
+        _ args: [String],
+        env: [String: String]? = nil,
     ) async throws -> String {
         String(decoding: try await run(repo, args, env: env), as: UTF8.self)
     }

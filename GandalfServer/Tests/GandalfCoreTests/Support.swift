@@ -80,8 +80,9 @@ final class FixtureRepo {
 
     func config(base: String = "HEAD") -> ReviewConfig {
         ReviewConfig(
-            repo: Paths.resolve(path), base: base,
-            stateRoot: Paths.join(Paths.resolve(path), stateDirName)
+            repo: Paths.resolve(path),
+            base: base,
+            stateRoot: Paths.join(Paths.resolve(path), stateDirName),
         )
     }
 }

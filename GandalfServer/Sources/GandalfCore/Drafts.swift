@@ -83,7 +83,10 @@ public enum Drafts {
     /// match. New-side drafts anchor to the working tree, which is the new
     /// side of every view but a commit view. Returns whether anything moved.
     public static func reanchor(
-        _ cfg: ReviewConfig, files: [DiffFile], drafts: inout [JSON], view: View
+        _ cfg: ReviewConfig,
+        files: [DiffFile],
+        drafts: inout [JSON],
+        view: View,
     ) throws -> Bool {
         var byPath: [String: DiffFile] = [:]
         for f in files { byPath[f.pathOrEmpty] = f }
@@ -93,9 +96,9 @@ public enum Drafts {
             let d = drafts[idx]
             guard var c = d.objectValue else { continue }
             if d["fileLevel"].isTrue || d["reviewLevel"].isTrue || !d["parentId"].isNull {
-                continue  // no lines of their own; replies follow their thread root
+                continue // no lines of their own; replies follow their thread root
             }
-            if !d["commit"].isNull { continue }  // pinned to an immutable commit
+            if !d["commit"].isNull { continue } // pinned to an immutable commit
             if d["side"].stringValue == "old" {
                 if oldSideKey(d) != view.oldKey { continue }
                 let f = d["file"].stringValue.flatMap { byPath[$0] }

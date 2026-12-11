@@ -35,8 +35,9 @@ public struct Response: Sendable {
 
     public static func json(_ value: JSON, status: Int = 200) -> Response {
         Response(
-            status: status, contentType: "application/json; charset=utf-8",
-            body: Data(value.serialized().utf8)
+            status: status,
+            contentType: "application/json; charset=utf-8",
+            body: Data(value.serialized().utf8),
         )
     }
 
@@ -46,8 +47,10 @@ public struct Response: Sendable {
 
     public static func redirect(_ location: String) -> Response {
         Response(
-            status: 302, contentType: "text/plain; charset=utf-8", body: Data(),
-            headers: ["Location": location]
+            status: 302,
+            contentType: "text/plain; charset=utf-8",
+            body: Data(),
+            headers: ["Location": location],
         )
     }
 }
@@ -96,6 +99,7 @@ public final class Router: RequestHandler {
     }
 
     // MARK: - Request-origin guard
+
     //
     // The server is unauthenticated and loopback-only; these two checks keep
     // *other* things on the machine from driving it. The Host check defeats
@@ -107,7 +111,7 @@ public final class Router: RequestHandler {
 
     static func hostIsLoopback(_ host: String) -> Bool {
         let hostname: String
-        if host.hasPrefix("[") {  // bracketed IPv6, e.g. [::1]:4633
+        if host.hasPrefix("[") { // bracketed IPv6, e.g. [::1]:4633
             if let close = host.firstIndex(of: "]") {
                 hostname = String(host[host.index(after: host.startIndex)..<close])
             } else {
@@ -201,7 +205,7 @@ public final class Router: RequestHandler {
     private func diffOptions(_ req: Request) -> DiffOptions {
         DiffOptions(
             ignoreWs: req.queryValue("ws") == "1",
-            context: Int(req.queryValue("ctx")) ?? DiffOptions.defaultContext
+            context: Int(req.queryValue("ctx")) ?? DiffOptions.defaultContext,
         )
     }
 
@@ -233,11 +237,16 @@ public final class Router: RequestHandler {
     /// tree), commit=SHA (one commit vs its parent), or all=1 (the branch
     /// point -> working tree). Without any, --base -> working tree.
     private func collectView(
-        _ params: ViewParams, revisions: [JSON], defaultBase: String, options: DiffOptions, raws: Raws? = nil
+        _ params: ViewParams,
+        revisions: [JSON],
+        defaultBase: String,
+        options: DiffOptions,
+        raws: Raws? = nil,
     ) async throws -> ([DiffFile], View) {
         if let since = params.since {
-            guard let rev = revisions.first(where: { $0["revision"].intValue == since }),
-                  let tree = rev["tree"].stringValue, !tree.isEmpty
+            guard
+                let rev = revisions.first(where: { $0["revision"].intValue == since }),
+                let tree = rev["tree"].stringValue, !tree.isEmpty
             else {
                 throw ViewError("no snapshot for review r\(since)")
             }
@@ -255,7 +264,7 @@ public final class Router: RequestHandler {
             }
             return (
                 try await Review.collectCommit(cfg, info.sha, options: options),
-                .commit(sha: info.sha, short: info.short, subject: info.subject)
+                .commit(sha: info.sha, short: info.short, subject: info.subject),
             )
         }
         var viewBase = defaultBase
@@ -271,7 +280,10 @@ public final class Router: RequestHandler {
             }
         }
         var (files, _) = try await Review.collectReview(
-            cfg, base: viewBase, raws: viewBase == defaultBase ? raws : nil, options: options
+            cfg,
+            base: viewBase,
+            raws: viewBase == defaultBase ? raws : nil,
+            options: options,
         )
         // Staging works on the index, so its badges and hunk patches only
         // make sense when the diff is relative to HEAD.
@@ -300,7 +312,11 @@ public final class Router: RequestHandler {
         let view: View
         do {
             (files, view) = try await collectView(
-                params, revisions: revisions, defaultBase: defaultBase, options: options, raws: raws
+                params,
+                revisions: revisions,
+                defaultBase: defaultBase,
+                options: options,
+                raws: raws,
             )
         } catch let e as ViewError {
             return .error("\(e)", status: 404)
@@ -342,7 +358,9 @@ public final class Router: RequestHandler {
             allChanges = point.name
         }
         let commits = await Review.listCommits(
-            cfg, point: point?.sha, reviewedHead: reviewedHead
+            cfg,
+            point: point?.sha,
+            reviewedHead: reviewedHead,
         )
         var lostCommits: [JSON] = []
         for sha in pinned.sorted() where !(await Git.isAncestor(repo, sha)) {
@@ -350,7 +368,7 @@ public final class Router: RequestHandler {
         }
         var fingerprint: JSON = .string(raws.fingerprint)
         if case .commit = view {
-            fingerprint = .null  // A commit never changes, so nothing goes stale.
+            fingerprint = .null // A commit never changes, so nothing goes stale.
         }
         return .json(.object([
             "repo": .string(Paths.name(repo)),
@@ -424,8 +442,9 @@ public final class Router: RequestHandler {
 
     private func apiViewed(_ req: Request) async throws -> Response {
         let payload = try bodyJSON(req)
-        guard let path = payload["path"].stringValue, let sig = payload["sig"].stringValue,
-              let viewed = payload["viewed"].boolValue
+        guard
+            let path = payload["path"].stringValue, let sig = payload["sig"].stringValue,
+            let viewed = payload["viewed"].boolValue
         else {
             return .error("expected {path, sig, viewed}", status: 400)
         }
@@ -450,7 +469,9 @@ public final class Router: RequestHandler {
             try State.wipeHistory(stateRoot, branch, allBranches: scope == "all")
         }
         return .json(.object([
-            "ok": .bool(true), "reviews": .int(stats.reviews), "branches": .int(stats.branches),
+            "ok": .bool(true),
+            "reviews": .int(stats.reviews),
+            "branches": .int(stats.branches),
         ]))
     }
 
@@ -463,7 +484,7 @@ public final class Router: RequestHandler {
         let branch = try await State.currentBranch(repo)
         let options = DiffOptions(
             ignoreWs: payload["ignoreWs"].isTrue,
-            context: payload["context"].intValue ?? DiffOptions.defaultContext
+            context: payload["context"].intValue ?? DiffOptions.defaultContext,
         )
         let viewParams = ViewParams(payload["view"])
         let defaultBase = try await defaultBase()
@@ -476,11 +497,17 @@ public final class Router: RequestHandler {
         var view: View
         do {
             (files, view) = try await collectView(
-                viewParams, revisions: revisions, defaultBase: defaultBase, options: options
+                viewParams,
+                revisions: revisions,
+                defaultBase: defaultBase,
+                options: options,
             )
         } catch is ViewError {
             (files, view) = try await collectView(
-                ViewParams(), revisions: revisions, defaultBase: defaultBase, options: options
+                ViewParams(),
+                revisions: revisions,
+                defaultBase: defaultBase,
+                options: options,
             )
         }
         // The checkpoint the next "since" view diffs against.
@@ -523,7 +550,7 @@ public final class Router: RequestHandler {
             ])
             try State.writeJSONAtomic(
                 Paths.join(Paths.join(State.branchDir(stateRoot, branch), "revisions"), "\(revision).json"),
-                snapshot
+                snapshot,
             )
             let entry: JSON = .object([
                 "revision": .int(revision),
@@ -560,7 +587,7 @@ public final class Router: RequestHandler {
         guard let rel = payload["path"].stringValue, !rel.isEmpty else {
             return .error("missing path", status: 400)
         }
-        _ = try Review.safeRepoPath(repo, rel)  // traversal guard; git does the real work
+        _ = try Review.safeRepoPath(repo, rel) // traversal guard; git does the real work
         var paths = [rel]
         if let oldRel = payload["oldPath"].stringValue, !oldRel.isEmpty {
             _ = try Review.safeRepoPath(repo, oldRel)

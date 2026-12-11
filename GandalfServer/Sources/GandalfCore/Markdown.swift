@@ -108,8 +108,10 @@ public enum Markdown {
                         // review's snapshot, not from the base ref.
                         if let baseline = c["baseline"].intValue {
                             notes.append("on code removed since review r\(baseline)")
-                        } else if let base = c["base"].stringValue, !base.isEmpty,
-                                  base != snapshot["baseSha"].stringValue, commitOf(c) == nil {
+                        } else if
+                            let base = c["base"].stringValue, !base.isEmpty,
+                            base != snapshot["baseSha"].stringValue, commitOf(c) == nil
+                        {
                             notes.append("on deleted code, as of commit \(base.prefix(7))")
                         } else {
                             notes.append("on deleted code")

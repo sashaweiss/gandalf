@@ -30,7 +30,8 @@ public final class Recents: Sendable {
             repos.insert(repo, at: 0)
             do {
                 try State.writeJSONAtomic(
-                    file, .object(["repos": .array(repos.prefix(Self.limit).map { .string($0) })])
+                    file,
+                    .object(["repos": .array(repos.prefix(Self.limit).map { .string($0) })]),
                 )
             } catch {
                 Logger.warn("cannot save recents to \(file): \(error)")

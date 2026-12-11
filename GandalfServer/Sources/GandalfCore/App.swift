@@ -1,8 +1,8 @@
 import Foundation
+import Subprocess
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-import Subprocess
 
 /// What `gandalf open` reviews, as the CLI target parses it.
 public struct Options: Sendable {
@@ -41,16 +41,18 @@ public enum App {
 
     static func config(repo: String, base: String?, stateDir: String?) -> ReviewConfig {
         ReviewConfig(
-            repo: repo, base: base ?? "HEAD",
-            stateRoot: stateDir.map { Paths.resolve($0) } ?? Paths.join(repo, stateDirName)
+            repo: repo,
+            base: base ?? "HEAD",
+            stateRoot: stateDir.map { Paths.resolve($0) } ?? Paths.join(repo, stateDirName),
         )
     }
 
     /// The root of the work tree containing `dir`, or nil if there is none.
     static func repoRoot(_ dir: String) async -> String? {
-        guard Paths.isDirectory(dir),
-              let top = try? await Git.runText(dir, ["rev-parse", "--show-toplevel"]),
-              !top.trimmed.isEmpty
+        guard
+            Paths.isDirectory(dir),
+            let top = try? await Git.runText(dir, ["rev-parse", "--show-toplevel"]),
+            !top.trimmed.isEmpty
         else {
             return nil
         }
@@ -90,7 +92,10 @@ public enum App {
     /// Opens a review page in the daemon on `port`, first starting one in this
     /// process if none is running.
     public static func open(
-        _ options: Options, port: Int, version: String, verbose: Bool
+        _ options: Options,
+        port: Int,
+        version: String,
+        verbose: Bool,
     ) async throws {
         let cfg = try await configure(options)
         let url = reviewURL(port: port, cfg: cfg, options: options)
@@ -129,8 +134,9 @@ public enum App {
         guard let url = URL(string: "http://127.0.0.1:\(port)/api/hello") else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 2
-        guard let (data, _) = try? await URLSession.shared.data(for: request),
-              let hello = try? JSON.parse(data)
+        guard
+            let (data, _) = try? await URLSession.shared.data(for: request),
+            let hello = try? JSON.parse(data)
         else {
             return nil
         }
@@ -143,15 +149,15 @@ public enum App {
 
     /// Failures are silent; the printed URL is the fallback.
     static func openBrowser(_ url: String) async {
-        #if os(macOS)
+#if os(macOS)
         let opener = ["open", url]
-        #else
+#else
         let opener = ["xdg-open", url]
-        #endif
+#endif
         _ = try? await Subprocess.run(
             .name(opener[0]),
             arguments: Arguments(Array(opener.dropFirst())),
-            output: .discarded
+            output: .discarded,
         )
     }
 }

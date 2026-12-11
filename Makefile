@@ -5,7 +5,7 @@
 #   "notaryProfile": "..."
 # }
 
-.PHONY: install test release
+.PHONY: install test format release
 
 install:
 	swift build --package-path GandalfServer -c release
@@ -22,6 +22,9 @@ test:
 	node tests/test_syntax.js
 	node tests/test_worddiff.js
 	node tests/test_filetree.js
+
+format:
+	swiftformat .
 
 # Set VERBOSE (e.g., `make release VERBOSE=1`) to show each step's output.
 VERBOSE :=

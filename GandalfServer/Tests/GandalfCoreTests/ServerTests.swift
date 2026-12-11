@@ -5,10 +5,13 @@ import Testing
 import FoundationNetworking
 #endif
 
-@Suite(.serialized) struct ServerTests {
+@Suite(.serialized)
+struct ServerTests {
     func fetch(
-        _ url: String, method: String = "GET", body: Data? = nil,
-        headers: [String: String] = [:]
+        _ url: String,
+        method: String = "GET",
+        body: Data? = nil,
+        headers: [String: String] = [:],
     ) async throws -> (Int, [String: String], Data) {
         var req = URLRequest(url: URL(string: url)!)
         req.httpMethod = method
@@ -25,7 +28,8 @@ import FoundationNetworking
 
     /// Runs `body`, then shuts `servers` down whether or not it threw.
     func shuttingDown(
-        _ servers: [Server], _ body: () async throws -> Void
+        _ servers: [Server],
+        _ body: () async throws -> Void,
     ) async throws {
         do {
             try await body()
@@ -36,7 +40,8 @@ import FoundationNetworking
         for server in servers { await server.shutdown() }
     }
 
-    @Test func servesOverLoopback() async throws {
+    @Test
+    func servesOverLoopback() async throws {
         let repo = try await FixtureRepo()
         try repo.write("a.txt", "a\n")
         _ = try await repo.commit("one")
@@ -72,13 +77,16 @@ import FoundationNetworking
             #expect(review["files"].arrayValue?.first?["path"] == .string("a.txt"))
 
             let (ps, _, pb) = try await fetch(
-                root + "/api/drafts?repo=" + path, method: "POST",
-                body: Data(#"{"drafts": [{"id": "x"}]}"#.utf8), headers: ["Content-Type": "application/json"]
+                root + "/api/drafts?repo=" + path,
+                method: "POST",
+                body: Data(#"{"drafts": [{"id": "x"}]}"#.utf8),
+                headers: ["Content-Type": "application/json"],
             )
             #expect(ps == 200 && String(decoding: pb, as: UTF8.self) == #"{"count":1,"ok":true}"#)
 
             let (fs, _, fb) = try await fetch(
-                "http://localhost:14633/api/hello", headers: ["Origin": "http://evil.example"]
+                "http://localhost:14633/api/hello",
+                headers: ["Origin": "http://evil.example"],
             )
             #expect(fs == 403 && String(decoding: fb, as: UTF8.self) == #"{"error":"forbidden: cross-origin request"}"#)
             let (ns, _, nb) = try await fetch(root + "/missing")
@@ -86,7 +94,8 @@ import FoundationNetworking
         }
     }
 
-    @Test func handlesConcurrentRequests() async throws {
+    @Test
+    func handlesConcurrentRequests() async throws {
         let repo = try await FixtureRepo()
         try repo.write("a.txt", "a\n")
         _ = try await repo.commit("one")

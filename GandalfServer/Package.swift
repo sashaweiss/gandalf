@@ -26,19 +26,19 @@ let package = Package(
                 .product(name: "Subprocess", package: "swift-subprocess"),
             ],
             // A symlink to the repo's public/: the web UI, compiled in.
-            resources: [.embedInCode("public")]
+            resources: [.embedInCode("public")],
         ),
         .executableTarget(
             name: "gandalf",
             dependencies: [
                 "GandalfCore",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
-            ]
+            ],
         ),
         .testTarget(
             name: "GandalfCoreTests",
             dependencies: ["GandalfCore"],
-            resources: [.copy("Fixtures")]
+            resources: [.copy("Fixtures")],
         ),
-    ]
+    ],
 )

@@ -2,8 +2,10 @@ import Foundation
 import Testing
 @testable import GandalfCore
 
-@Suite struct StateTests {
-    @Test func branchSlugs() {
+@Suite
+struct StateTests {
+    @Test
+    func branchSlugs() {
         #expect(State.branchSlug("main") == "main")
         #expect(State.branchSlug("feature/foo-bar_1.2") == "feature__foo-bar_1.2")
         #expect(State.branchSlug("a//b  c") == "a__b__c")
@@ -11,14 +13,16 @@ import Testing
         #expect(State.branchSlug("detached-abc1234") == "detached-abc1234")
     }
 
-    @Test func isoTimestampsCarryTheLocalOffset() {
-        let date = Date(timeIntervalSince1970: 1_792_000_000)  // 2026-10-14T17:46:40Z
+    @Test
+    func isoTimestampsCarryTheLocalOffset() {
+        let date = Date(timeIntervalSince1970: 1_792_000_000) // 2026-10-14T17:46:40Z
         #expect(State.nowISO(date, timeZone: TimeZone(identifier: "UTC")!) == "2026-10-14T17:46:40Z")
         #expect(State.nowISO(date, timeZone: TimeZone(secondsFromGMT: -7 * 3600)!) == "2026-10-14T10:46:40-07:00")
         #expect(State.nowISO(date, timeZone: TimeZone(secondsFromGMT: 5 * 3600 + 1800)!) == "2026-10-14T23:16:40+05:30")
     }
 
-    @Test func defaultStateAndRoundTrip() throws {
+    @Test
+    func defaultStateAndRoundTrip() throws {
         let tmp = try TempDir()
         let fresh = State.read(tmp.path, "feature/x")
         #expect(fresh == ["branch": .string("feature/x"), "drafts": .array([]), "revisions": .array([])])
@@ -34,7 +38,8 @@ import Testing
         #expect(State.read(tmp.path, "feature/x") == fresh)
     }
 
-    @Test func wipeHistoryKeepsDraftsAndViewed() throws {
+    @Test
+    func wipeHistoryKeepsDraftsAndViewed() throws {
         let tmp = try TempDir()
         for branch in ["a", "b"] {
             var state = State.read(tmp.path, branch)
@@ -68,15 +73,18 @@ import Testing
         #expect(!tmp.exists("branches/b/revisions"))
     }
 
-    @Test func wipeHistoryOnMissingStateDir() throws {
+    @Test
+    func wipeHistoryOnMissingStateDir() throws {
         let tmp = try TempDir()
         let r = try State.wipeHistory(Paths.join(tmp.path, "nope"), "a", allBranches: true)
         #expect(r.reviews == 0 && r.branches == 0)
     }
 }
 
-@Suite struct TextTests {
-    @Test func lineSplitting() {
+@Suite
+struct TextTests {
+    @Test
+    func lineSplitting() {
         #expect("a\r\nb\n".lines == ["a\r", "b", ""])
         #expect("a\nb\n".outputLines == ["a", "b"])
         #expect("".outputLines == [])
@@ -84,15 +92,18 @@ import Testing
         #expect("+x".firstByte == UInt8(ascii: "+"))
     }
 
-    @Test func trimming() {
+    @Test
+    func trimming() {
         #expect("  a b \n".trimmed == "a b")
         #expect("x \t\n".trimmingTrailingWhitespace == "x")
         #expect("  x".trimmingTrailingWhitespace == "  x")
     }
 }
 
-@Suite struct PathTests {
-    @Test func resolveFollowsSymlinksAndKeepsMissingTail() throws {
+@Suite
+struct PathTests {
+    @Test
+    func resolveFollowsSymlinksAndKeepsMissingTail() throws {
         let tmp = try TempDir()
         let real = Paths.resolve(tmp.path)
         try tmp.write("dir/file.txt", "x")
@@ -102,7 +113,8 @@ import Testing
         #expect(Paths.resolve(Paths.join(tmp.path, "dir/missing/../../other")) == Paths.join(real, "other"))
     }
 
-    @Test func safeRepoPathRejectsEscapes() throws {
+    @Test
+    func safeRepoPathRejectsEscapes() throws {
         let tmp = try TempDir()
         try tmp.write("in.txt", "x")
         // Resolved, as `ReviewConfig` guarantees (macOS temp dirs sit behind
@@ -115,7 +127,8 @@ import Testing
         #expect(throws: ServerError.self) { try Review.safeRepoPath(repo, "a/../../x") }
     }
 
-    @Test func atomicWriteReplaces() throws {
+    @Test
+    func atomicWriteReplaces() throws {
         let tmp = try TempDir()
         let p = Paths.join(tmp.path, "a/b/c.txt")
         try Paths.writeTextAtomic(p, "one")
@@ -124,7 +137,8 @@ import Testing
         #expect(!tmp.exists("a/b/c.txt.tmp"))
     }
 
-    @Test func fileStatHasNanosecondMtime() throws {
+    @Test
+    func fileStatHasNanosecondMtime() throws {
         let tmp = try TempDir()
         try tmp.write("f", "abc")
         let st = Paths.fileStat(Paths.join(tmp.path, "f"))!
@@ -133,7 +147,8 @@ import Testing
         #expect(Paths.fileStat(Paths.join(tmp.path, "missing")) == nil)
     }
 
-    @Test func listDirectoryIsSorted() throws {
+    @Test
+    func listDirectoryIsSorted() throws {
         let tmp = try TempDir()
         for n in ["b", "a", "c"] { try tmp.write(n, "") }
         #expect(Paths.listDirectory(tmp.path).map { Paths.name($0) } == ["a", "b", "c"])

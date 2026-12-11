@@ -12,7 +12,9 @@ public let maxDiffLines = 10_000
 
 public struct DiffLine: Equatable, Sendable {
     public enum Kind: String, Sendable {
-        case add, del, ctx
+        case add
+        case del
+        case ctx
     }
 
     public var kind: Kind
@@ -48,7 +50,12 @@ public struct Hunk: Equatable, Sendable {
     public let signature: String
 
     public init(
-        oldStart: Int, oldCount: Int, newStart: Int, newCount: Int, section: String, lines: [DiffLine]
+        oldStart: Int,
+        oldCount: Int,
+        newStart: Int,
+        newCount: Int,
+        section: String,
+        lines: [DiffLine],
     ) {
         self.oldStart = oldStart
         self.oldCount = oldCount
@@ -131,8 +138,11 @@ public enum Diff {
         var out: [UInt8] = []
         var i = 0
         let escapes: [UInt8: UInt8] = [
-            UInt8(ascii: "n"): 0x0A, UInt8(ascii: "t"): 0x09, UInt8(ascii: "r"): 0x0D,
-            UInt8(ascii: "\""): UInt8(ascii: "\""), UInt8(ascii: "\\"): UInt8(ascii: "\\"),
+            UInt8(ascii: "n"): 0x0A,
+            UInt8(ascii: "t"): 0x09,
+            UInt8(ascii: "r"): 0x0D,
+            UInt8(ascii: "\""): UInt8(ascii: "\""),
+            UInt8(ascii: "\\"): UInt8(ascii: "\\"),
         ]
         while i < body.count {
             let c = body[i]
@@ -142,8 +152,10 @@ public enum Diff {
                     i += 2
                     continue
                 }
-                if i + 3 < body.count,
-                   let v = UInt8(String(decoding: body[(i + 1)...(i + 3)], as: UTF8.self), radix: 8) {
+                if
+                    i + 3 < body.count,
+                    let v = UInt8(String(decoding: body[(i + 1)...(i + 3)], as: UTF8.self), radix: 8)
+                {
                     out.append(v)
                     i += 4
                     continue
@@ -258,7 +270,8 @@ public enum Diff {
             }
 
             while i < n, lines[i].hasPrefix("@@") {
-                guard let (oldStart, oldCountOpt, newStart, newCountOpt, section) =
+                guard
+                    let (oldStart, oldCountOpt, newStart, newCountOpt, section) =
                     parseHunkHeader(lines[i])
                 else { break }
                 i += 1
@@ -271,7 +284,7 @@ public enum Diff {
                 var newRem = newCount
                 while i < n, oldRem > 0 || newRem > 0 {
                     let l = lines[i]
-                    if l.hasPrefix("\\") {  // "\ No newline at end of file"
+                    if l.hasPrefix("\\") { // "\ No newline at end of file"
                         if !hunkLines.isEmpty { hunkLines[hunkLines.count - 1].noNewline = true }
                         i += 1
                         continue
@@ -298,8 +311,12 @@ public enum Diff {
                     i += 1
                 }
                 f.hunks.append(Hunk(
-                    oldStart: oldStart, oldCount: oldCount, newStart: newStart,
-                    newCount: newCount, section: section, lines: hunkLines
+                    oldStart: oldStart,
+                    oldCount: oldCount,
+                    newStart: newStart,
+                    newCount: newCount,
+                    section: section,
+                    lines: hunkLines,
                 ))
             }
             files.append(f)
@@ -330,7 +347,7 @@ public enum Diff {
         f.status = "added"
         f.untracked = true
         if st.size > maxFileBytes {
-            f.binary = true  // treat as opaque; too big to render
+            f.binary = true // treat as opaque; too big to render
             f.tooLarge = true
             return f
         }
@@ -342,8 +359,12 @@ public enum Diff {
         let fileLines = splitLines(data)
         if !fileLines.isEmpty {
             f.hunks.append(Hunk(
-                oldStart: 0, oldCount: 0, newStart: 1, newCount: fileLines.count, section: "",
-                lines: fileLines.enumerated().map { DiffLine(kind: .add, old: nil, new: $0 + 1, text: $1) }
+                oldStart: 0,
+                oldCount: 0,
+                newStart: 1,
+                newCount: fileLines.count,
+                section: "",
+                lines: fileLines.enumerated().map { DiffLine(kind: .add, old: nil, new: $0 + 1, text: $1) },
             ))
             f.additions = fileLines.count
         }

@@ -35,7 +35,7 @@ public struct ReviewConfig: Sendable {
         if Paths.isInside(stateRoot, root: repo) {
             let rel = stateRoot == repo
                 ? "." : String(stateRoot.dropFirst(repo.count + (repo.hasSuffix("/") ? 0 : 1)))
-            if rel != "." && rel != stateDirName {
+            if rel != ".", rel != stateDirName {
                 excludes.append(":(exclude)\(rel)")
                 skipPrefixes.append(rel)
             }
@@ -70,15 +70,17 @@ public enum Review {
     public static func gatherRaws(_ cfg: ReviewConfig, base: String, options: DiffOptions) async throws -> Raws {
         let repo = cfg.repo
         let raw = try await Git.runText(
-            repo, ["diff", "--no-color", "--find-renames"] + options.args + [base, "--", "."] + cfg.excludes
+            repo,
+            ["diff", "--no-color", "--find-renames"] + options.args + [base, "--", "."] + cfg.excludes,
         )
         let cachedRaw = try await Git.runText(
-            repo, ["diff", "--cached", "--no-color", "--find-renames"] + options.args
-                + [base, "--", "."] + cfg.excludes
+            repo,
+            ["diff", "--cached", "--no-color", "--find-renames"] + options.args
+                + [base, "--", "."] + cfg.excludes,
         )
         let unstagedNames = Set(
             try await Git.run(repo, ["diff", "--name-only", "-z"]).decodedLossy
-                .split(separator: "\0").map(String.init)
+                .split(separator: "\0").map(String.init),
         )
         let untracked = try await Git.run(repo, ["ls-files", "--others", "--exclude-standard", "-z"])
             .decodedLossy.split(separator: "\0").map(String.init)
@@ -90,14 +92,20 @@ public enum Review {
             fp.update(bytes: [0])
         }
         return Raws(
-            raw: raw, cachedRaw: cachedRaw, unstagedNames: unstagedNames,
-            untracked: untracked, head: head,
-            fingerprint: String(fp.finalize().hexString.prefix(16))
+            raw: raw,
+            cachedRaw: cachedRaw,
+            unstagedNames: unstagedNames,
+            untracked: untracked,
+            head: head,
+            fingerprint: String(fp.finalize().hexString.prefix(16)),
         )
     }
 
     public static func collectReview(
-        _ cfg: ReviewConfig, base: String, raws: Raws? = nil, options: DiffOptions
+        _ cfg: ReviewConfig,
+        base: String,
+        raws: Raws? = nil,
+        options: DiffOptions,
     ) async throws -> ([DiffFile], Raws) {
         let raws = if let raws {
             raws
@@ -150,9 +158,10 @@ public enum Review {
             return try worktreeBytes(cfg, rel: rel)
         }
         let spec = "\(rev):\(rel)"
-        guard let sizeText = try? await Git.runText(cfg.repo, ["cat-file", "-s", spec]),
-              let size = Int(sizeText.trimmed), size <= maxFileBytes,
-              let data = try? await Git.run(cfg.repo, ["cat-file", "blob", spec])
+        guard
+            let sizeText = try? await Git.runText(cfg.repo, ["cat-file", "-s", spec]),
+            let size = Int(sizeText.trimmed), size <= maxFileBytes,
+            let data = try? await Git.run(cfg.repo, ["cat-file", "blob", spec])
         else { return nil }
         return data
     }
@@ -211,6 +220,7 @@ public enum Review {
     }
 
     // MARK: - Review snapshots & the other views
+
     //
     // Finishing a review snapshots the whole working tree as a git tree
     // object. The objects go to a private store (<state>/objects) that
@@ -239,7 +249,8 @@ public enum Review {
         // Starting from a copy of the repo's index lets `add` trust its stat
         // cache and hash only what changed.
         let real = Paths.join(
-            cfg.repo, try await Git.runText(cfg.repo, ["rev-parse", "--git-path", "index"]).trimmed
+            cfg.repo,
+            try await Git.runText(cfg.repo, ["rev-parse", "--git-path", "index"]).trimmed,
         )
         if Paths.isFile(real) {
             try Paths.readData(real).write(to: URL(fileURLWithPath: env["GIT_INDEX_FILE"]!))
@@ -250,16 +261,24 @@ public enum Review {
         // and the state dir is usually gitignored.
         try await Git.run(cfg.repo, ["add", "-A"], env: env)
         try await Git.run(
-            cfg.repo, ["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--"] + cfg.statePaths, env: env
+            cfg.repo,
+            ["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--"] + cfg.statePaths,
+            env: env,
         )
         return try await Git.runText(cfg.repo, ["write-tree"], env: env).trimmed
     }
 
     public static func diffRevs(
-        _ cfg: ReviewConfig, _ a: String, _ b: String, options: DiffOptions, env: [String: String]? = nil
+        _ cfg: ReviewConfig,
+        _ a: String,
+        _ b: String,
+        options: DiffOptions,
+        env: [String: String]? = nil,
     ) async throws -> [DiffFile] {
         let raw = try await Git.runText(
-            cfg.repo, ["diff", "--no-color", "--find-renames"] + options.args + [a, b, "--"], env: env
+            cfg.repo,
+            ["diff", "--no-color", "--find-renames"] + options.args + [a, b, "--"],
+            env: env,
         )
         return Diff.parseUnifiedDiff(raw)
     }
@@ -307,8 +326,9 @@ public enum Review {
     public static func branchPoint(_ cfg: ReviewConfig) async -> (sha: String, name: String)? {
         for ref in ["refs/remotes/origin/HEAD", "refs/heads/main", "refs/heads/master"] {
             guard let tip = await Git.revParse(cfg.repo, ref) else { continue }
-            guard let sha = try? await Git.runText(cfg.repo, ["merge-base", tip, "HEAD"]).trimmed,
-                  let name = try? await Git.runText(cfg.repo, ["rev-parse", "--abbrev-ref", ref]).trimmed
+            guard
+                let sha = try? await Git.runText(cfg.repo, ["merge-base", tip, "HEAD"]).trimmed,
+                let name = try? await Git.runText(cfg.repo, ["rev-parse", "--abbrev-ref", ref]).trimmed
             else { return nil }
             return (sha, name)
         }
@@ -320,15 +340,25 @@ public enum Review {
     /// point, just the most recent commits. `new` marks commits made since
     /// `reviewedHead`.
     public static func listCommits(
-        _ cfg: ReviewConfig, point: String?, reviewedHead: String?, limit: Int = 100
+        _ cfg: ReviewConfig,
+        point: String?,
+        reviewedHead: String?,
+        limit: Int = 100,
     ) async -> [JSON] {
-        guard let out = try? await Git.runText(cfg.repo, [
-            "log", "--first-parent", "-n\(limit)", "--format=%H%x00%s",
-            point.map { "\($0)..HEAD" } ?? "HEAD", "--",
-        ]) else { return [] }  // unborn branch
+        guard
+            let out = try? await Git.runText(cfg.repo, [
+                "log",
+                "--first-parent",
+                "-n\(limit)",
+                "--format=%H%x00%s",
+                point.map { "\($0)..HEAD" } ?? "HEAD",
+                "--",
+            ]) else { return [] } // unborn branch
         var new = Set<String>()
-        if let reviewedHead,
-           let text = try? await Git.runText(cfg.repo, ["rev-list", "HEAD", "^\(reviewedHead)", "--"]) {
+        if
+            let reviewedHead,
+            let text = try? await Git.runText(cfg.repo, ["rev-list", "HEAD", "^\(reviewedHead)", "--"])
+        {
             new = Set(text.split(whereSeparator: { $0.isWhitespace }).map(String.init))
         }
         return out.outputLines.map { line in

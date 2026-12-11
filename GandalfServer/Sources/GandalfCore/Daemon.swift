@@ -77,7 +77,8 @@ public final class Daemon: RequestHandler {
             for repo in recents.list() {
                 let branch = try? await State.currentBranch(repo)
                 repos.append(.object([
-                    "path": .string(repo), "branch": branch.map { .string($0) } ?? .null,
+                    "path": .string(repo),
+                    "branch": branch.map { .string($0) } ?? .null,
                 ]))
             }
             return .json(.object(["repos": .array(repos)]))
@@ -92,8 +93,9 @@ public final class Daemon: RequestHandler {
     /// The router for the request's `?repo=`, which must be a repo root.
     private func router(_ req: Request) async -> Router? {
         let key = RouterKey(
-            repo: req.queryValue("repo"), base: req.queryValue("base"),
-            stateDir: req.queryValue("stateDir")
+            repo: req.queryValue("repo"),
+            base: req.queryValue("base"),
+            stateDir: req.queryValue("stateDir"),
         )
         if key.repo.isEmpty { return nil }
         if let cached = routers.withLockedValue({ $0[key] }) {
@@ -101,8 +103,9 @@ public final class Daemon: RequestHandler {
         }
         guard await App.repoRoot(key.repo) == key.repo else { return nil }
         let cfg = App.config(
-            repo: key.repo, base: key.base.isEmpty ? nil : key.base,
-            stateDir: key.stateDir.isEmpty ? nil : key.stateDir
+            repo: key.repo,
+            base: key.base.isEmpty ? nil : key.base,
+            stateDir: key.stateDir.isEmpty ? nil : key.stateDir,
         )
         return routers.withLockedValue { routers in
             if let raced = routers[key] { return raced }
@@ -138,8 +141,9 @@ public final class Daemon: RequestHandler {
         }
         let ext = (name as NSString).pathExtension
         return Response(
-            status: 200, contentType: contentTypes[ext] ?? "application/octet-stream",
-            body: body
+            status: 200,
+            contentType: contentTypes[ext] ?? "application/octet-stream",
+            body: body,
         )
     }
 }

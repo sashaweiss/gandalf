@@ -273,9 +273,11 @@ public indirect enum JSON: Equatable, Sendable, CustomStringConvertible {
                     case UInt8(ascii: "t"): scalars.append("\t")
                     case UInt8(ascii: "u"):
                         var code = try parseHex4()
-                        if (0xD800...0xDBFF).contains(code),
-                           i + 1 < bytes.count, bytes[i] == UInt8(ascii: "\\"),
-                           bytes[i + 1] == UInt8(ascii: "u") {
+                        if
+                            (0xD800...0xDBFF).contains(code),
+                            i + 1 < bytes.count, bytes[i] == UInt8(ascii: "\\"),
+                            bytes[i + 1] == UInt8(ascii: "u")
+                        {
                             let save = i
                             i += 2
                             let low = try parseHex4()
@@ -299,8 +301,9 @@ public indirect enum JSON: Equatable, Sendable, CustomStringConvertible {
         }
 
         mutating func parseHex4() throws -> UInt32 {
-            guard i + 4 <= bytes.count,
-                  let v = UInt32(String(decoding: bytes[i..<i + 4], as: UTF8.self), radix: 16)
+            guard
+                i + 4 <= bytes.count,
+                let v = UInt32(String(decoding: bytes[i..<i + 4], as: UTF8.self), radix: 16)
             else { throw error("invalid \\u escape") }
             i += 4
             return v
@@ -313,8 +316,10 @@ public indirect enum JSON: Equatable, Sendable, CustomStringConvertible {
             while i < bytes.count {
                 let b = bytes[i]
                 if b >= UInt8(ascii: "0") && b <= UInt8(ascii: "9") { i += 1; continue }
-                if b == UInt8(ascii: ".") || b == UInt8(ascii: "e") || b == UInt8(ascii: "E")
-                    || b == UInt8(ascii: "+") || b == UInt8(ascii: "-") {
+                if
+                    b == UInt8(ascii: ".") || b == UInt8(ascii: "e") || b == UInt8(ascii: "E")
+                    || b == UInt8(ascii: "+") || b == UInt8(ascii: "-")
+                {
                     isFloat = true
                     i += 1
                     continue

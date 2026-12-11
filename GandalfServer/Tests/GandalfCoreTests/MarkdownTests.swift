@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import GandalfCore
 
-@Suite struct MarkdownTests {
+@Suite
+struct MarkdownTests {
     @Test(arguments: ["full", "empty", "head"])
     func rendersSnapshots(name: String) throws {
         let snapshot = try Fixtures.json("snapshot-\(name).json")
@@ -10,18 +11,25 @@ import Testing
         #expect(Markdown.render(snapshot) == expected)
     }
 
-    @Test func approvalMentionsNoAction() throws {
+    @Test
+    func approvalMentionsNoAction() throws {
         let md = Markdown.render(try Fixtures.json("snapshot-empty.json"))
         #expect(md.hasPrefix("# Code review — approved, nothing to address\n"))
         #expect(md.contains("No action is needed."))
     }
 
-    @Test func fileSectionsAreSorted() throws {
+    @Test
+    func fileSectionsAreSorted() throws {
         var snap = try Fixtures.json("snapshot-empty.json").objectValue!
         func comment(_ file: String) -> JSON {
             .object([
-                "id": .string(file), "file": .string(file), "side": .string("new"),
-                "startLine": .int(1), "endLine": .int(1), "excerpt": .array([]), "text": .string("t"),
+                "id": .string(file),
+                "file": .string(file),
+                "side": .string("new"),
+                "startLine": .int(1),
+                "endLine": .int(1),
+                "excerpt": .array([]),
+                "text": .string("t"),
             ])
         }
         snap["comments"] = .array([comment("b.swift"), comment("B.swift"), comment("a/x.swift"), comment("a.swift")])

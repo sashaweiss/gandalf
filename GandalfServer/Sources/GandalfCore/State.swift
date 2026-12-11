@@ -5,7 +5,7 @@ import Foundation
 public enum State {
     public static func currentBranch(_ repo: String) async throws -> String {
         let name = try await Git.runText(repo, ["rev-parse", "--abbrev-ref", "HEAD"]).trimmed
-        if name == "HEAD" {  // detached
+        if name == "HEAD" { // detached
             let sha = try await Git.runText(repo, ["rev-parse", "--short", "HEAD"]).trimmed
             return "detached-\(sha)"
         }
@@ -46,7 +46,9 @@ public enum State {
     /// baselines meaningless. Drafts and Viewed marks are deliberately kept:
     /// they are the review in progress, not history. Returns what was removed.
     public static func wipeHistory(
-        _ stateRoot: String, _ branch: String, allBranches: Bool
+        _ stateRoot: String,
+        _ branch: String,
+        allBranches: Bool,
     ) throws -> (reviews: Int, branches: Int) {
         let root = Paths.join(stateRoot, "branches")
         let dirs: [String]
@@ -65,7 +67,7 @@ public enum State {
             let n = state?["revisions"]?.arrayValue?.count ?? 0
             let revdir = Paths.join(d, "revisions")
             let hadDir = Paths.isDirectory(revdir)
-            if !hadDir && n == 0 { continue }
+            if !hadDir, n == 0 { continue }
             if hadDir { Paths.removeTree(revdir) }
             if state != nil {
                 state!["revisions"] = .array([])
