@@ -9,10 +9,13 @@ How to read the comments:
 - Each comment quotes the lines it targets (`+`/`-`/space = added/removed/unchanged). If line numbers have drifted since submission, locate the quoted code instead.
 - Comments marked "detached" quote code that has since changed; apply their intent to the closest current code.
 - A "File comment" applies to its whole file; an "Overall" section applies to the entire change.
+- Comments and replies are stamped with when they were written (and last edited, if since). Later ones may refine or supersede earlier ones on the same topic.
 - Comments under a "Commit" heading were left on that single commit. Their line numbers refer to the file as of that commit (or its parent, for deleted lines). The code may have changed since: address them in the current code, and don't rewrite history unless asked.
 - A commit marked "no longer in history" was rewritten (e.g. by a rebase); locate the quoted code instead.
 
 ## Overall
+
+*2026-01-01T00:00:10Z*
 
 Overall thoughts.  
 
@@ -59,11 +62,11 @@ since baseline
 
 ## src/b.swift
 
-**File comment**
+**File comment** · 2026-01-01T00:00:05Z
 
 file-level
 
-**Lines 10–12**
+**Lines 10–12** · 2026-01-01T00:00:02Z, edited 2026-01-01T00:00:11Z
 
 > +x
 >  y
@@ -71,7 +74,11 @@ file-level
 
 first
 
+*Reply · 2026-01-01T00:00:03Z*
+
 earlier reply
+
+*Reply · 2026-01-01T00:00:09Z, edited 2026-01-01T00:00:12Z*
 
 later reply
 
@@ -108,6 +115,8 @@ file on commit 2
 > +k
 
 on commit 1
+
+*Reply*
 
 commit reply
 

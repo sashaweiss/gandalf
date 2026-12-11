@@ -38,7 +38,8 @@
       "id": "r1",
       "reviewLevel": true,
       "file": null,
-      "text": "Overall thoughts.  \n\nSecond para.\n"
+      "text": "Overall thoughts.  \n\nSecond para.\n",
+      "createdAt": "2026-01-01T00:00:10.123Z"
     },
     {
       "id": "a",
@@ -52,14 +53,16 @@
         "-z"
       ],
       "text": "first",
-      "createdAt": "2026-01-01T00:00:02Z"
+      "createdAt": "2026-01-01T00:00:02Z",
+      "updatedAt": "2026-01-01T00:00:11.250Z"
     },
     {
       "id": "a-reply2",
       "parentId": "a",
       "file": "src/b.swift",
       "text": "later reply",
-      "createdAt": "2026-01-01T00:00:09Z"
+      "createdAt": "2026-01-01T00:00:09Z",
+      "updatedAt": "2026-01-01T00:00:12Z"
     },
     {
       "id": "a-reply1",
@@ -79,7 +82,8 @@
       "id": "b",
       "file": "src/b.swift",
       "fileLevel": true,
-      "text": "file-level"
+      "text": "file-level",
+      "createdAt": "2026-01-01T00:00:05.500Z"
     },
     {
       "id": "c",

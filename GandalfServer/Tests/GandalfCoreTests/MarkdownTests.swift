@@ -8,7 +8,8 @@ struct MarkdownTests {
     func rendersSnapshots(name: String) throws {
         let snapshot = try Fixtures.json("snapshot-\(name).json")
         let expected = try Fixtures.text("snapshot-\(name).md")
-        #expect(Markdown.render(snapshot) == expected)
+        let md = Markdown.render(snapshot, timeZone: TimeZone(identifier: "UTC")!)
+        #expect(md == expected)
     }
 
     @Test

@@ -5,7 +5,7 @@ public enum Markdown {
     /// preamble carries everything needed to act on it, so the reviewer
     /// never has to explain this tool to an agent. Works both pasted into a
     /// chat and read from .gandalf/pending-review.md.
-    public static func render(_ snapshot: JSON) -> String {
+    public static func render(_ snapshot: JSON, timeZone: TimeZone = .current) -> String {
         let baseRef = snapshot["base"].stringValue ?? "HEAD"
         let baseDesc = baseRef == "HEAD" ? "the last commit (HEAD)" : "the base ref `\(baseRef)`"
         let comments = snapshot["comments"].arrayValue ?? []
@@ -23,6 +23,9 @@ public enum Markdown {
                 + "these changes as-is. No action is needed.\n"
         }
         let onCommits = comments.contains { commitOf($0) != nil }
+        let timestamped = comments.contains {
+            date($0["createdAt"]) != nil || date($0["updatedAt"]) != nil
+        }
         var lines = [
             "# Code review — please address each comment",
             "",
@@ -42,6 +45,13 @@ public enum Markdown {
             "- A \"File comment\" applies to its whole file; an \"Overall\" section "
                 + "applies to the entire change.",
         ]
+        if timestamped {
+            lines.append(
+                "- Comments and replies are stamped with when they were written (and last "
+                    + "edited, if since). Later ones may refine or supersede earlier ones on the "
+                    + "same topic.",
+            )
+        }
         if onCommits {
             lines += [
                 "- Comments under a \"Commit\" heading were left on that single commit. "
@@ -58,6 +68,10 @@ public enum Markdown {
             lines.append("## Overall")
             lines.append("")
             for c in overall {
+                if let time = stampOf(c) {
+                    lines.append("*\(time)*")
+                    lines.append("")
+                }
                 lines.append(textOf(c))
                 lines.append("")
             }
@@ -77,8 +91,28 @@ public enum Markdown {
             (c["text"].stringValue ?? "").trimmingTrailingWhitespace
         }
 
+        func stampOf(_ c: JSON) -> String? {
+            let created = date(c["createdAt"]).map { State.nowISO($0, timeZone: timeZone) }
+            let updated = date(c["updatedAt"]).map { State.nowISO($0, timeZone: timeZone) }
+            switch (created, updated) {
+            case (let created?, let updated?): return "\(created), edited \(updated)"
+            case (let created?, nil): return created
+            case (nil, let updated?): return "edited \(updated)"
+            case (nil, nil): return nil
+            }
+        }
+
+        func headingSuffix(_ c: JSON) -> String {
+            stampOf(c).map { " · \($0)" } ?? ""
+        }
+
         func entryText(_ c: JSON) -> String {
-            let texts = [textOf(c)] + (replies[c["id"].description] ?? []).map { textOf($0) }
+            var texts = [textOf(c)]
+            for r in replies[c["id"].description] ?? [] {
+                let text = textOf(r)
+                if text.isEmpty { continue }
+                texts.append("*Reply\(headingSuffix(r))*\n\n\(text)")
+            }
             return texts.filter { !$0.isEmpty }.joined(separator: "\n\n")
         }
 
@@ -92,7 +126,7 @@ public enum Markdown {
                 }
                 for c in sorted {
                     if c["fileLevel"].isTrue {
-                        lines.append("**File comment**")
+                        lines.append("**File comment**\(headingSuffix(c))")
                         lines.append("")
                         lines.append(entryText(c))
                         lines.append("")
@@ -121,7 +155,7 @@ public enum Markdown {
                         notes.append("detached")
                     }
                     let suffix = notes.isEmpty ? "" : " (\(notes.joined(separator: ", ")))"
-                    lines.append("**\(rng)\(suffix)**")
+                    lines.append("**\(rng)\(suffix)**\(headingSuffix(c))")
                     lines.append("")
                     let excerpt = c["excerpt"].arrayValue ?? []
                     for ex in excerpt {
@@ -170,6 +204,16 @@ public enum Markdown {
             fileSections(byCommit[sha]!, heading: "###")
         }
         return lines.joined(separator: "\n").trimmingTrailingWhitespace + "\n"
+    }
+
+    /// Drafts' timestamps are stamped client-side via `Date.toISOString()`.
+    static func date(_ value: JSON) -> Date? {
+        guard let s = value.stringValue else { return nil }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = f.date(from: s) { return date }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: s)
     }
 
     static func commitOf(_ c: JSON) -> String? {

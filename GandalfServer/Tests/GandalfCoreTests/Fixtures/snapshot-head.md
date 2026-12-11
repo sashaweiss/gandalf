@@ -9,6 +9,7 @@ How to read the comments:
 - Each comment quotes the lines it targets (`+`/`-`/space = added/removed/unchanged). If line numbers have drifted since submission, locate the quoted code instead.
 - Comments marked "detached" quote code that has since changed; apply their intent to the closest current code.
 - A "File comment" applies to its whole file; an "Overall" section applies to the entire change.
+- Comments and replies are stamped with when they were written (and last edited, if since). Later ones may refine or supersede earlier ones on the same topic.
 
 ## Overall
 
@@ -61,7 +62,7 @@ since baseline
 
 file-level
 
-**Lines 10–12**
+**Lines 10–12** · 2026-01-01T00:00:02Z
 
 > +x
 >  y
@@ -69,6 +70,10 @@ file-level
 
 first
 
+*Reply · 2026-01-01T00:00:03Z*
+
 earlier reply
+
+*Reply · 2026-01-01T00:00:09Z*
 
 later reply

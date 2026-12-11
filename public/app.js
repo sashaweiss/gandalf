@@ -1138,13 +1138,13 @@ function upsertOverallDraft(text) {
   if (existing.length === 1 && existing[0].text === t) return;
   drafts = drafts.filter((c) => !c.reviewLevel);
   if (t) {
-    drafts.push({
-      id: genId(),
-      file: null,
-      reviewLevel: true,
-      text: t,
-      createdAt: new Date().toISOString(),
-    });
+    const now = new Date().toISOString();
+    const c = { id: genId(), file: null, reviewLevel: true, text: t, createdAt: now };
+    if (existing.length) {
+      c.createdAt = existing[0].createdAt || now;
+      c.updatedAt = now;
+    }
+    drafts.push(c);
   }
   scheduleDraftSave();
   updateTopbar();
@@ -1380,6 +1380,7 @@ function stashForm(path) {
     const c = drafts.find((c) => c.id === f.editingId);
     if (c && c.text !== text) {
       c.text = text;
+      c.updatedAt = new Date().toISOString();
       c.wip = true;
       scheduleDraftSave();
     }
@@ -1419,7 +1420,10 @@ function saveForm(path) {
   if (f.editingId) {
     const c = drafts.find((c) => c.id === f.editingId);
     if (c) {
-      c.text = text;
+      if (c.text !== text) {
+        c.text = text;
+        c.updatedAt = new Date().toISOString();
+      }
       delete c.wip; // explicitly saved: no longer unfinished
     }
   } else if (f.fileLevel) {
