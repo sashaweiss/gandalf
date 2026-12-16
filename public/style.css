@@ -812,6 +812,7 @@ tr.crow > td { padding: 6px 8px 6px 46px; background: var(--panel); }
   padding: 8px 10px;
   max-width: 860px;
   font-family: var(--sans);
+  font-size: 14px;
 }
 .comment-box .chead {
   display: flex;
