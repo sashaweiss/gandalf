@@ -139,4 +139,51 @@ struct DiffTests {
         f.stagedState = nil
         #expect(f.json["stagedState"] == .null)
     }
+
+    @Test
+    func changesOverlap() throws {
+        // Unstaged (index -> worktree) changes at worktree lines 3 and 20.
+        let unstaged = Diff.parseUnifiedDiff("""
+        diff --git a/f b/f
+        --- a/f
+        +++ b/f
+        @@ -2,3 +2,3 @@
+         a
+        -b
+        +B
+         c
+        @@ -19,2 +19,3 @@
+         x
+        +y
+         z
+        """).first!.hunks
+        // A shown hunk whose only change is at line 3, with context reaching
+        // toward line 20; context must not count.
+        let shown = Hunk(
+            oldStart: 2,
+            oldCount: 10,
+            newStart: 2,
+            newCount: 10,
+            section: "",
+            lines: [DiffLine(kind: .ctx, old: 2, new: 2, text: "a")]
+                + [DiffLine(kind: .del, old: 3, new: nil, text: "b")]
+                + [DiffLine(kind: .add, old: nil, new: 3, text: "B")]
+                + (4...11).map { DiffLine(kind: .ctx, old: $0, new: $0, text: "") },
+        )
+        #expect(unstaged.map { $0.changesOverlap(other: shown, side: .new) } == [true, false])
+
+        // Pure insertions and deletions still have a position.
+        let insertion = unstaged[1]
+        let deletion = Hunk(
+            oldStart: 20,
+            oldCount: 1,
+            newStart: 19,
+            newCount: 0,
+            section: "",
+            lines: [DiffLine(kind: .del, old: 20, new: nil, text: "y")],
+        )
+        #expect(insertion.changesOverlap(other: deletion, side: .new))
+        #expect(!unstaged[0].changesOverlap(other: deletion, side: .new))
+        #expect(insertion.changesOverlap(other: deletion, side: .old))
+    }
 }

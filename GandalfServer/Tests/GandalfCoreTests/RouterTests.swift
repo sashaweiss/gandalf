@@ -345,6 +345,40 @@ struct RouterTests {
     }
 
     @Test
+    func stagingHunksWhileIgnoringWhitespace() async throws {
+        let repo = try await FixtureRepo()
+        defer { withExtendedLifetime(repo) {} }
+        let lines = (1...20).map { "line \($0)" }
+        try repo.write("f.txt", lines.joined(separator: "\n") + "\n")
+        _ = try await repo.commit("one")
+        // A real change next to a whitespace-only one, and a distant change.
+        var edited = lines
+        edited[2] = "line 3 changed"
+        edited[3] = "line  4"
+        edited[17] = "line 18 changed"
+        try repo.write("f.txt", edited.joined(separator: "\n") + "\n")
+        let router = Router(repo.config())
+        let file = { await router.get("/api/review?ws=1").json["files"].arrayValue![0] }
+
+        let hunks = await file()["hunks"].arrayValue!
+        #expect(hunks.count == 2)
+        let stage: [String: JSON] = ["action": .string("stage-hunk"), "path": .string("f.txt"), "hunk": hunks[0]]
+        #expect(await router.post("/api/stage", .object(stage)).text == #"{"ok":true}"#)
+        // The hidden whitespace change came along; the distant hunk didn't.
+        let cached = try await repo.git(["diff", "--cached", "-U0"])
+        #expect(cached.contains("+line  4") && !cached.contains("line 18"))
+        let after = await file()
+        #expect(after["stagedState"] == .string("partial"))
+        #expect(after["hunks"].arrayValue!.map { $0["staged"] } == [.bool(true), .bool(false)])
+        #expect(await router.post("/api/stage", .object(stage)).text == #"{"error":"nothing to stage"}"#)
+
+        var unstage = stage
+        unstage["action"] = .string("unstage-hunk")
+        #expect(await router.post("/api/stage", .object(unstage)).status == 200)
+        #expect(try await repo.git(["diff", "--cached"]).isEmpty)
+    }
+
+    @Test
     func gitFailuresSurfaceAsErrors() async throws {
         let repo = try await FixtureRepo() // no commits yet
         try repo.write("x.txt", "x\n")

@@ -149,21 +149,23 @@ public enum Drafts {
         return changed
     }
 
-    /// Reconstruct a minimal unified-diff patch for one hunk (for git apply).
-    public static func hunkPatch(path: String, hunk: JSON) throws -> Data {
-        var out = [
-            "--- a/\(path)",
-            "+++ b/\(path)",
-            "@@ -\(hunk["oldStart"]),\(hunk["oldCount"]) +\(hunk["newStart"]),\(hunk["newCount"]) @@",
-        ]
-        let prefixes = ["add": "+", "del": "-", "ctx": " "]
-        for l in hunk["lines"].arrayValue ?? [] {
-            guard let t = l["t"].stringValue, let prefix = prefixes[t] else {
-                throw ServerError("bad hunk line")
-            }
-            out.append(prefix + (l["text"].stringValue ?? ""))
-            if l["nne"].isTrue {
-                out.append("\\ No newline at end of file")
+    /// Reconstruct a minimal unified-diff patch from hunks of one file (for
+    /// git apply).
+    public static func hunksPatch(path: String, hunks: [Hunk]) -> Data {
+        var out = ["--- a/\(path)", "+++ b/\(path)"]
+        for hunk in hunks {
+            let range = "-\(hunk.oldStart),\(hunk.oldCount) +\(hunk.newStart),\(hunk.newCount)"
+            out.append("@@ \(range) @@")
+            for l in hunk.lines {
+                let prefix = switch l.kind {
+                case .add: "+"
+                case .del: "-"
+                case .ctx: " "
+                }
+                out.append(prefix + l.text)
+                if l.noNewline {
+                    out.append("\\ No newline at end of file")
+                }
             }
         }
         return Data((out.joined(separator: "\n") + "\n").utf8)

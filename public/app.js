@@ -542,11 +542,9 @@ function hunkHeadHtml(file, r, readOnly, cols) {
   const label = `@@ -${h.oldStart},${h.oldCount} +${h.newStart},${h.newCount} @@` +
     (h.section ? ' ' + h.section : '');
   let btn = '';
-  // Only HEAD-relative views carry staged state (stagedState != null), and a
-  // hunk parsed from a `-w` diff is not a valid patch — neither can be
-  // staged. (File-level staging stays available under -w.)
+  // Only HEAD-relative views carry staged state (stagedState != null).
   const hunkStageable = !readOnly && !file.binary && file.status === 'modified'
-    && file.stagedState != null && !(review && review.ignoreWhitespace);
+    && file.stagedState != null;
   if (hunkStageable) {
     btn = h.staged
       ? `<span class="staged-tick">staged ✓</span><button class="hh-btn" data-hact="unstage-hunk" data-hunk="${r.hunkIdx}">Unstage hunk</button>`

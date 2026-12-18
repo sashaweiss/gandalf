@@ -599,15 +599,31 @@ public final class Router: RequestHandler {
         case "unstage-file":
             try await Git.run(repo, ["reset", "-q", "HEAD", "--"] + paths)
         case "stage-hunk", "unstage-hunk":
-            guard let hunk = payload["hunk"].objectValue else {
+            guard let hunkJSON = payload["hunk"].objectValue else {
                 return .error("missing hunk", status: 400)
             }
+            // The shown hunk may come from a `-w` diff, or span both staged
+            // and unstaged changes, so it isn't applied as is. Instead, apply
+            // the unstaged (worktree side) or staged (HEAD side) hunks whose
+            // changes overlap it.
+            let target = try Hunk(json: .object(hunkJSON))
+            let staging = action == "stage-hunk"
+            let raw = try await Git.runText(
+                repo,
+                ["diff", "--no-color"] + (staging ? [] : ["--cached"]) + ["--", rel],
+            )
+            let side: Hunk.Side = staging ? .new : .old
+            let hunks = (Diff.parseUnifiedDiff(raw).first?.hunks ?? [])
+                .filter { $0.changesOverlap(other: target, side: side) }
+            guard !hunks.isEmpty else {
+                return .error(staging ? "nothing to stage" : "nothing to unstage", status: 409)
+            }
             var args = ["apply", "--cached", "--whitespace=nowarn"]
-            if action == "unstage-hunk" {
+            if !staging {
                 args.append("--reverse")
             }
             args.append("-")
-            try await Git.run(repo, args, input: try Drafts.hunkPatch(path: rel, hunk: .object(hunk)))
+            try await Git.run(repo, args, input: Drafts.hunksPatch(path: rel, hunks: hunks))
         default:
             return .error("unknown action", status: 400)
         }

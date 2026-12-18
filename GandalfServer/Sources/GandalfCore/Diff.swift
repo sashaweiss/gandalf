@@ -84,6 +84,90 @@ public struct Hunk: Equatable, Sendable {
         ])
     }
 
+    /// The inverse of `json`, for a hunk the UI sends back.
+    public init(json: JSON) throws {
+        var lines: [DiffLine] = []
+        for l in json["lines"].arrayValue ?? [] {
+            guard let kind = l["t"].stringValue.flatMap({ DiffLine.Kind(rawValue: $0) }) else {
+                throw ServerError("bad hunk line")
+            }
+            var line = DiffLine(
+                kind: kind,
+                old: l["old"].intValue,
+                new: l["new"].intValue,
+                text: l["text"].stringValue ?? "",
+            )
+            line.noNewline = l["nne"].isTrue
+            lines.append(line)
+        }
+        guard
+            let oldStart = json["oldStart"].intValue,
+            let oldCount = json["oldCount"].intValue,
+            let newStart = json["newStart"].intValue,
+            let newCount = json["newCount"].intValue
+        else {
+            throw ServerError("bad hunk header")
+        }
+        self.init(
+            oldStart: oldStart,
+            oldCount: oldCount,
+            newStart: newStart,
+            newCount: newCount,
+            section: json["section"].stringValue ?? "",
+            lines: lines,
+        )
+    }
+
+    public enum Side {
+        case old
+        case new
+    }
+
+    /// The span of one side that the hunk's changes (not its context) touch,
+    /// in half-line units: line n is 2n, and the gap before it is 2n - 1, so
+    /// that pure insertions and deletions still have a position.
+    func changedSpan(side: Side) -> ClosedRange<Int>? {
+        // A zero count means the hunk starts after line `start`.
+        var oldCursor = oldStart + (oldCount == 0 ? 1 : 0)
+        var newCursor = newStart + (newCount == 0 ? 1 : 0)
+        var positions: [Int] = []
+        for l in lines {
+            switch (l.kind, side) {
+            case (.ctx, _):
+                break
+            case (.del, .old):
+                positions.append(2 * oldCursor)
+            case (.del, .new):
+                positions.append(2 * newCursor - 1)
+            case (.add, .old):
+                positions.append(2 * oldCursor - 1)
+            case (.add, .new):
+                positions.append(2 * newCursor)
+            }
+            switch l.kind {
+            case .ctx:
+                oldCursor += 1
+                newCursor += 1
+            case .del:
+                oldCursor += 1
+            case .add:
+                newCursor += 1
+            }
+        }
+        guard let lo = positions.min(), let hi = positions.max() else { return nil }
+        return lo...hi
+    }
+
+    /// Whether the two hunks' changes touch or abut on the given side.
+    public func changesOverlap(other: Hunk, side: Side) -> Bool {
+        guard
+            let a = changedSpan(side: side),
+            let b = other.changedSpan(side: side)
+        else {
+            return false
+        }
+        return a.lowerBound <= b.upperBound + 1 && b.lowerBound <= a.upperBound + 1
+    }
 }
 
 public struct DiffFile: Equatable, Sendable {

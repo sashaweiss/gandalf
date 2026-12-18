@@ -125,18 +125,18 @@ struct DraftsTests {
     }
 
     @Test
-    func hunkPatchRebuildsUnifiedDiff() throws {
-        let hunk = try JSON.parse(#"""
+    func hunksPatchRebuildsUnifiedDiff() throws {
+        let hunk = try Hunk(json: JSON.parse(#"""
         {"oldStart": 3, "oldCount": 2, "newStart": 3, "newCount": 2, "section": "", "lines": [
           {"t": "ctx", "old": 3, "new": 3, "text": "keep"},
           {"t": "del", "old": 4, "new": null, "text": "old"},
           {"t": "add", "old": null, "new": 4, "text": "new", "nne": true}
         ]}
-        """#)
-        let patch = String(decoding: try Drafts.hunkPatch(path: "dir/f.txt", hunk: hunk), as: UTF8.self)
+        """#))
+        let patch = String(decoding: Drafts.hunksPatch(path: "dir/f.txt", hunks: [hunk]), as: UTF8.self)
         #expect(patch == "--- a/dir/f.txt\n+++ b/dir/f.txt\n@@ -3,2 +3,2 @@\n keep\n-old\n+new\n\\ No newline at end of file\n")
         #expect(throws: ServerError.self) {
-            try Drafts.hunkPatch(path: "x", hunk: try JSON.parse(#"{"lines": [{"t": "bogus", "text": ""}]}"#))
+            try Hunk(json: try JSON.parse(#"{"lines": [{"t": "bogus", "text": ""}]}"#))
         }
     }
 

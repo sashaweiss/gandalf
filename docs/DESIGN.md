@@ -87,8 +87,11 @@ mismatch, and otherwise starts one in the foreground.
   the branch changed.
 - The commit list is HEAD's first-parent history back to the branch point
   (merge-base with `origin/HEAD`, `main`, or `master`), capped at 100.
-- Staging is offered only when the old side is HEAD, and hunk staging not
-  while ignoring whitespace (a `-w` hunk isn't a valid patch).
+- Staging is offered only when the old side is HEAD. A shown hunk is never
+  applied as is (under `-w` it isn't a valid patch, and it may mix staged and
+  unstaged changes): staging applies the unstaged hunks whose changed lines
+  overlap it, and unstaging reverse-applies the overlapping staged ones. So
+  under `-w`, staging a hunk also stages hidden whitespace changes within it.
 
 ## Snapshots
 
