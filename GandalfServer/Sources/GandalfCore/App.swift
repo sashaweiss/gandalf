@@ -1,3 +1,4 @@
+import Crypto
 import Foundation
 import Subprocess
 #if canImport(FoundationNetworking)
@@ -10,8 +11,6 @@ public struct Options: Sendable {
     public var repo: String?
     /// Ref to diff the working tree against.
     public var base = "HEAD"
-    /// Where review state lives (default: <repo root>/.gandalf).
-    public var stateDir: String?
 
     public init() {}
 }
@@ -29,6 +28,13 @@ public struct ExitError: Error, CustomStringConvertible {
 public enum App {
     public static let defaultPort = 4633
 
+    /// `$XDG_CONFIG_HOME/gandalf`, defaulting to `~/.config/gandalf`.
+    public static var configDir: String {
+        let env = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? ""
+        let config = env.isEmpty ? Paths.join(NSHomeDirectory(), ".config") : env
+        return Paths.join(config, "gandalf")
+    }
+
     /// Resolves the options into a configuration: the repository root and the
     /// state directory.
     public static func configure(_ options: Options) async throws -> ReviewConfig {
@@ -36,15 +42,24 @@ public enum App {
         guard let repo = await repoRoot(dir) else {
             throw ExitError("error: \(dir) is not in a git repository")
         }
-        return config(repo: repo, base: options.base, stateDir: options.stateDir)
+        return config(repo: repo, base: options.base, configDir: configDir)
     }
 
-    static func config(repo: String, base: String?, stateDir: String?) -> ReviewConfig {
+    static func config(repo: String, base: String?, configDir: String) -> ReviewConfig {
         ReviewConfig(
             repo: repo,
             base: base ?? "HEAD",
-            stateRoot: stateDir.map { Paths.resolve($0) } ?? Paths.join(repo, stateDirName),
+            stateRoot: stateRoot(repo: repo, configDir: configDir),
         )
+    }
+
+    /// A repo's state directory, keyed by a hash of its root's path.
+    static func stateRoot(repo: String, configDir: String) -> String {
+        let hash = SHA256.hash(data: Data(repo.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+            .prefix(16)
+        return Paths.join(Paths.join(configDir, "repos"), String(hash))
     }
 
     /// The root of the work tree containing `dir`, or nil if there is none.
@@ -65,7 +80,7 @@ public enum App {
     }
 
     /// The review page for `cfg`, with only the non-default options in the query.
-    public static func reviewURL(port: Int, cfg: ReviewConfig, options: Options) -> String {
+    public static func reviewURL(port: Int, cfg: ReviewConfig) -> String {
         var components = URLComponents()
         components.scheme = "http"
         components.host = "127.0.0.1"
@@ -74,9 +89,6 @@ public enum App {
         var query: [URLQueryItem] = []
         if cfg.base != "HEAD" {
             query.append(URLQueryItem(name: "base", value: cfg.base))
-        }
-        if options.stateDir != nil {
-            query.append(URLQueryItem(name: "stateDir", value: cfg.stateRoot))
         }
         components.queryItems = query.isEmpty ? nil : query
         return components.string ?? "http://127.0.0.1:\(port)/"
@@ -98,7 +110,7 @@ public enum App {
         verbose: Bool,
     ) async throws {
         let cfg = try await configure(options)
-        let url = reviewURL(port: port, cfg: cfg, options: options)
+        let url = reviewURL(port: port, cfg: cfg)
         if let running = await probe(port: port) {
             if running != version {
                 say("gandalf: warning: the daemon is \(running) but this is \(version); "
@@ -118,7 +130,7 @@ public enum App {
 
     private static func bind(port: Int, version: String, verbose: Bool) async throws -> Server {
         Logger.verbose = verbose
-        let daemon = Daemon(version: version, recents: Recents(file: Recents.defaultFile))
+        let daemon = Daemon(version: version, configDir: configDir)
         do {
             return try await Server(handler: daemon, port: port)
         } catch {

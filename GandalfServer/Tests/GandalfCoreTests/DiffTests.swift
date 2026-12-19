@@ -103,16 +103,6 @@ struct DiffTests {
     }
 
     @Test
-    func skipsStateDirUntracked() {
-        #expect(Diff.skipUntracked(".gandalf/x", skipPrefixes: []))
-        #expect(Diff.skipUntracked("a/.gandalf/x", skipPrefixes: []))
-        #expect(!Diff.skipUntracked("a/.gandalfx", skipPrefixes: []))
-        #expect(Diff.skipUntracked("state/x", skipPrefixes: ["state"]))
-        #expect(Diff.skipUntracked("state", skipPrefixes: ["state"]))
-        #expect(!Diff.skipUntracked("statex", skipPrefixes: ["state"]))
-    }
-
-    @Test
     func fileJSONShape() {
         var f = DiffFile()
         f.path = "p"

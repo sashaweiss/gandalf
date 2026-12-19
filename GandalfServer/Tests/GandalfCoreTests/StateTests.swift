@@ -50,15 +50,12 @@ struct StateTests {
             try tmp.write("branches/\(branch)/revisions/1.json", "{}")
         }
         try tmp.write("objects/ab/cdef", "x")
-        try tmp.write("pending-review.md", "x")
-        try tmp.write("pending-review.json", "x")
 
         let one = try State.wipeHistory(tmp.path, "a", allBranches: false)
         #expect(one.reviews == 2 && one.branches == 1)
         #expect(!tmp.exists("branches/a/revisions"))
         #expect(tmp.exists("branches/b/revisions/1.json"))
         #expect(tmp.exists("objects/ab/cdef"))
-        #expect(!tmp.exists("pending-review.md") && !tmp.exists("pending-review.json"))
         let a = State.read(tmp.path, "a")
         #expect(a["revisions"] == .array([]))
         #expect(a["drafts"] == .array([.string("keep")]))

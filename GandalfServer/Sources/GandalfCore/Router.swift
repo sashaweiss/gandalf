@@ -563,12 +563,7 @@ public final class Router: RequestHandler {
             state["revisions"] = .array(existing + [entry])
             state["drafts"] = .array([])
             try State.write(stateRoot, branch, state)
-            // The agent-facing handoff file: latest submitted review only,
-            // self-describing markdown (see Markdown.render).
             markdown = Markdown.render(snapshot)
-            try Paths.writeTextAtomic(Paths.join(stateRoot, "pending-review.md"), markdown)
-            // Predecessor format; remove so no agent reads a stale review.
-            Paths.unlink(Paths.join(stateRoot, "pending-review.json"))
             revisionsOut = state["revisions"] ?? .array([])
         }
         return .json(.object([

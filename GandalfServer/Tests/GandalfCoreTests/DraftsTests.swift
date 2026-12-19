@@ -32,7 +32,7 @@ struct DraftsTests {
         let cfg = ReviewConfig(
             repo: Paths.resolve(tmp.path),
             base: "HEAD",
-            stateRoot: Paths.join(tmp.path, ".gandalf"),
+            stateRoot: Paths.join(tmp.path, "state"),
         )
         return (tmp, cfg)
     }

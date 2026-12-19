@@ -25,21 +25,22 @@ let uiFiles: [String: Data] = [
 
 /// Serves every repository from one port. A review page's URL path is its
 /// repo's absolute path; the page's API calls name the repo (plus optional
-/// `base` and `stateDir`) in the query, and go to that repo's `Router`.
+/// `base`) in the query, and go to that repo's `Router`.
 public final class Daemon: RequestHandler {
     public let version: String
+    let configDir: String
     let recents: Recents
     private let routers = NIOLockedValueBox<[RouterKey: Router]>([:])
 
     struct RouterKey: Hashable {
         var repo: String
         var base: String
-        var stateDir: String
     }
 
-    public init(version: String, recents: Recents) {
+    public init(version: String, configDir: String) {
         self.version = version
-        self.recents = recents
+        self.configDir = configDir
+        recents = Recents(file: Paths.join(configDir, "recents.json"))
     }
 
     // MARK: - RequestHandler
@@ -95,7 +96,6 @@ public final class Daemon: RequestHandler {
         let key = RouterKey(
             repo: req.queryValue("repo"),
             base: req.queryValue("base"),
-            stateDir: req.queryValue("stateDir"),
         )
         if key.repo.isEmpty { return nil }
         if let cached = routers.withLockedValue({ $0[key] }) {
@@ -105,10 +105,15 @@ public final class Daemon: RequestHandler {
         let cfg = App.config(
             repo: key.repo,
             base: key.base.isEmpty ? nil : key.base,
-            stateDir: key.stateDir.isEmpty ? nil : key.stateDir,
+            configDir: configDir,
         )
         return routers.withLockedValue { routers in
             if let raced = routers[key] { return raced }
+            // Names the repo behind the state's hashed directory, for humans.
+            try? State.writeJSONAtomic(
+                Paths.join(cfg.stateRoot, "metadata.json"),
+                .object(["repo": .string(cfg.repo)]),
+            )
             let router = Router(cfg)
             routers[key] = router
             return router

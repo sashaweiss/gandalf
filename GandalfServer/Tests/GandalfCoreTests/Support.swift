@@ -50,10 +50,12 @@ final class TempDir {
 /// A scripted git repository for end-to-end router tests.
 final class FixtureRepo {
     let dir: TempDir
+    let state: TempDir
     var path: String { dir.path }
 
     init() async throws {
         dir = try TempDir(prefix: "gandalf-repo-")
+        state = try TempDir(prefix: "gandalf-state-")
         try await git(["init", "-q", "-b", "main"])
         try await git(["config", "user.email", "t@example.com"])
         try await git(["config", "user.name", "Test"])
@@ -82,7 +84,7 @@ final class FixtureRepo {
         ReviewConfig(
             repo: Paths.resolve(path),
             base: base,
-            stateRoot: Paths.join(Paths.resolve(path), stateDirName),
+            stateRoot: state.path,
         )
     }
 }

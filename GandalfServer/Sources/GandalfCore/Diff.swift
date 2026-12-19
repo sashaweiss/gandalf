@@ -1,7 +1,6 @@
 import Crypto
 import Foundation
 
-public let stateDirName = ".gandalf"
 /// Beyond this, skip content/expansion support.
 public let maxFileBytes = 5 * 1024 * 1024
 /// Beyond this many diff lines in one file, send no hunks; the UI can't
@@ -454,11 +453,6 @@ public enum Diff {
         }
         f.newTotal = fileLines.count
         return f
-    }
-
-    static func skipUntracked(_ rel: String, skipPrefixes: [String]) -> Bool {
-        if rel.split(separator: "/").contains(Substring(stateDirName)) { return true }
-        return skipPrefixes.contains { rel == $0 || rel.hasPrefix($0 + "/") }
     }
 }
 

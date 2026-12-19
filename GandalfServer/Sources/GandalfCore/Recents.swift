@@ -12,13 +12,6 @@ public final class Recents: Sendable {
         self.file = file
     }
 
-    /// `$XDG_CONFIG_HOME/gandalf/recents.json`, defaulting to `~/.config`.
-    public static var defaultFile: String {
-        let env = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? ""
-        let config = env.isEmpty ? Paths.join(NSHomeDirectory(), ".config") : env
-        return Paths.join(Paths.join(config, "gandalf"), "recents.json")
-    }
-
     /// Recents that still exist.
     func list() -> [String] {
         lock.withLock { read() }.filter { Paths.isDirectory($0) }

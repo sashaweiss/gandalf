@@ -51,20 +51,12 @@ struct Open: AsyncParsableCommand {
     )
     var base = "HEAD"
 
-    @Option(
-        name: .customLong("state-dir"),
-        help: ArgumentHelp("where review state lives (default: <repo root>/.gandalf)", valueName: "dir"),
-        completion: .directory,
-    )
-    var stateDir: String?
-
     @OptionGroup var daemon: DaemonOptions
 
     func run() async throws {
         var options = Options()
         options.repo = repo
         options.base = base
-        options.stateDir = stateDir
         try await exiting {
             try await App.open(
                 options,

@@ -18,32 +18,12 @@ public struct ReviewConfig: Sendable {
     public var repo: String
     public var base: String
     public var stateRoot: String
-    /// `:(exclude)` pathspecs keeping gandalf's own state out of the diff.
-    public var excludes: [String]
-    /// Repo-relative prefixes of untracked files to skip.
-    public var skipPrefixes: [String]
 
     public init(repo: String, base: String, stateRoot: String) {
         self.repo = Paths.resolve(repo)
         self.base = base
         self.stateRoot = stateRoot
-        // Keep the state directory itself out of the review: exclude it from
-        // the diff / untracked scan when it lives inside the reviewed repo.
-        excludes = [":(exclude)\(stateDirName)"]
-        skipPrefixes = []
-        let repo = self.repo
-        if Paths.isInside(stateRoot, root: repo) {
-            let rel = stateRoot == repo
-                ? "." : String(stateRoot.dropFirst(repo.count + (repo.hasSuffix("/") ? 0 : 1)))
-            if rel != ".", rel != stateDirName {
-                excludes.append(":(exclude)\(rel)")
-                skipPrefixes.append(rel)
-            }
-        }
     }
-
-    /// gandalf's own state, as repo-relative paths kept out of snapshots.
-    public var statePaths: [String] { [stateDirName] + skipPrefixes }
 }
 
 /// How diffs are generated: whitespace handling and context lines per hunk.
@@ -71,12 +51,11 @@ public enum Review {
         let repo = cfg.repo
         let raw = try await Git.runText(
             repo,
-            ["diff", "--no-color", "--find-renames"] + options.args + [base, "--", "."] + cfg.excludes,
+            ["diff", "--no-color", "--find-renames"] + options.args + [base, "--", "."],
         )
         let cachedRaw = try await Git.runText(
             repo,
-            ["diff", "--cached", "--no-color", "--find-renames"] + options.args
-                + [base, "--", "."] + cfg.excludes,
+            ["diff", "--cached", "--no-color", "--find-renames"] + options.args + [base, "--", "."],
         )
         let unstagedNames = Set(
             try await Git.run(repo, ["diff", "--name-only", "-z"]).decodedLossy
@@ -84,7 +63,6 @@ public enum Review {
         )
         let untracked = try await Git.run(repo, ["ls-files", "--others", "--exclude-standard", "-z"])
             .decodedLossy.split(separator: "\0").map(String.init)
-            .filter { !Diff.skipUntracked($0, skipPrefixes: cfg.skipPrefixes) }
         let head = try await Git.runText(repo, ["rev-parse", "--short", "HEAD"]).trimmed
         var fp = SHA256()
         for part in [raw, untracked.joined(separator: "\0"), cachedRaw, head] {
@@ -240,7 +218,7 @@ public enum Review {
     }
 
     /// Tree object for the working tree as it is now (tracked + untracked,
-    /// minus ignored files and gandalf's own state at `statePaths`).
+    /// minus ignored files).
     public static func snapshotTree(_ cfg: ReviewConfig) async throws -> String {
         var env = try await snapshotEnv(cfg)
         let td = try Paths.temporaryDirectory(prefix: "gandalf-index-")
@@ -257,14 +235,7 @@ public enum Review {
         } else {
             try await Git.run(cfg.repo, ["read-tree", "HEAD"], env: env)
         }
-        // Not an exclude pathspec: `add` rejects one naming an ignored path,
-        // and the state dir is usually gitignored.
         try await Git.run(cfg.repo, ["add", "-A"], env: env)
-        try await Git.run(
-            cfg.repo,
-            ["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--"] + cfg.statePaths,
-            env: env,
-        )
         return try await Git.runText(cfg.repo, ["write-tree"], env: env).trimmed
     }
 

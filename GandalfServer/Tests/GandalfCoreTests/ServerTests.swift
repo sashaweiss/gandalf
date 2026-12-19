@@ -48,8 +48,7 @@ struct ServerTests {
         try repo.write("a.txt", "b\n")
         try repo.write("sub/c.txt", "c\n")
         let config = try TempDir()
-        let recents = Recents(file: Paths.join(config.path, "r.json"))
-        let daemon = Daemon(version: "9.9.9", recents: recents)
+        let daemon = Daemon(version: "9.9.9", configDir: config.path)
         let server = try await Server(handler: daemon, port: 14633)
         try await shuttingDown([server]) {
             await #expect(throws: Server.BindError.self) {

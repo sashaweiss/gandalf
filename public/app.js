@@ -12,7 +12,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC_MAP[c]);
 function apiURL(path) {
   const page = new URLSearchParams(location.search);
   const params = [['repo', decodeURIComponent(location.pathname)]];
-  for (const key of ['base', 'stateDir']) {
+  for (const key of ['base']) {
     if (page.has(key)) params.push([key, page.get(key)]);
   }
   const extra = params.map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
@@ -1850,10 +1850,9 @@ function openResetDialog() {
     ? `Deletes the ${n} review${n === 1 ? '' : 's'} on ${branch} —`
       + ` ${n === 1 ? 'its' : 'their'} snapshots, the`
       + ' audit trail and every “since review” baseline. The next review starts again'
-      + ' at r1, and the <code>.gandalf/pending-review.md</code> handoff is cleared.'
-    : `${branch} has no finished reviews. Wiping still clears the`
-      + ' <code>.gandalf/pending-review.md</code> handoff — and, with the box below'
-      + ' ticked, every other branch’s review history.';
+      + ' at r1.'
+    : `${branch} has no finished reviews. With the box below ticked, wiping still`
+      + ' clears every other branch’s review history.';
   $('#reset-all-branches').checked = false;
   $('#settings').open = false;
   $('#reset-dialog').showModal();

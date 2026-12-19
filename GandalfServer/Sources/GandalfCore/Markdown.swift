@@ -3,8 +3,7 @@ import Foundation
 public enum Markdown {
     /// The agent-facing form of a submitted review: plain markdown whose
     /// preamble carries everything needed to act on it, so the reviewer
-    /// never has to explain this tool to an agent. Works both pasted into a
-    /// chat and read from .gandalf/pending-review.md.
+    /// never has to explain this tool to an agent.
     public static func render(_ snapshot: JSON, timeZone: TimeZone = .current) -> String {
         let baseRef = snapshot["base"].stringValue ?? "HEAD"
         let baseDesc = baseRef == "HEAD" ? "the last commit (HEAD)" : "the base ref `\(baseRef)`"

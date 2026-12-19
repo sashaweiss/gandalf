@@ -11,8 +11,7 @@ struct DaemonTests {
         try repo.write("a.txt", "b\n")
         try repo.write("sub/c.txt", "c\n")
         let config = try TempDir()
-        let recents = Recents(file: Paths.join(config.path, "gandalf/recents.json"))
-        return (repo, config, Daemon(version: "1.2.3", recents: recents))
+        return (repo, config, Daemon(version: "1.2.3", configDir: config.path))
     }
 
     @Test
@@ -89,14 +88,13 @@ struct DaemonTests {
         #expect(await daemon.get("/api/review?repo=" + root + "/sub").status == 400)
         #expect(await daemon.get("/api/review?repo=" + config.path).status == 400)
 
-        let state = Paths.join(config.path, "state")
-        let drafts = await daemon.post(
-            "/api/drafts?repo=\(root)&stateDir=\(state)",
-            .object(["drafts": .array([])]),
-        )
+        let drafts = await daemon.post("/api/drafts?repo=\(root)", .object(["drafts": .array([])]))
         #expect(drafts.status == 200)
+        let state = App.stateRoot(repo: root, configDir: config.path)
         #expect(Paths.isDirectory(Paths.join(state, "branches")))
-        #expect(!repo.dir.exists(".gandalf"))
+        #expect(Paths.parent(state) == Paths.join(config.path, "repos") && Paths.name(state).count == 16)
+        let metadata = try JSON.parse(Paths.readData(Paths.join(state, "metadata.json")))
+        #expect(metadata == .object(["repo": .string(root)]))
 
         let based = await daemon.get("/api/review?repo=\(root)&base=nope")
         #expect(based.status == 500 && based.text.contains("unknown base ref 'nope'"))

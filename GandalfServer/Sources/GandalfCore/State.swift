@@ -1,6 +1,6 @@
 import Foundation
 
-// Branch-scoped state under <repo>/.gandalf/
+// Branch-scoped state under a repo's state root (see App.stateRoot).
 
 public enum State {
     public static func currentBranch(_ repo: String) async throws -> String {
@@ -81,10 +81,6 @@ public enum State {
         if allBranches {
             Paths.removeTree(Paths.join(stateRoot, "objects"))
         }
-        // The handoff file describes the latest submitted review; once that
-        // review is gone, an agent must not still be able to act on it.
-        Paths.unlink(Paths.join(stateRoot, "pending-review.md"))
-        Paths.unlink(Paths.join(stateRoot, "pending-review.json"))
         return (reviews, branches)
     }
 

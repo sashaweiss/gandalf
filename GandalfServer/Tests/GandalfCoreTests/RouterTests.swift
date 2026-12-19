@@ -64,7 +64,6 @@ struct RouterTests {
         try repo.write("docs/gone.txt", "gone\n")
         try repo.write("docs/old.txt", "1\n2\n3\n4\n5\n")
         try repo.write("img.bin", "\u{0}bin")
-        try repo.write(".gitignore", ".gandalf/\n")
         _ = try await repo.commit("Initial")
         try repo.write("src/main.swift", Self.stagedEdit)
         try await repo.git(["add", "src/main.swift"])
@@ -235,7 +234,6 @@ struct RouterTests {
         let md = sub["markdown"].stringValue!
         #expect(md.hasPrefix("# Code review — please address each comment\n"))
         #expect(md.contains("## Overall\n\noverall\n") && md.contains("## src/main.swift\n\n**Line 4**\n\n> +    print(\"hello\")\n\nsay hi\n"))
-        #expect(try Paths.readText(Paths.join(router.cfg.stateRoot, "pending-review.md")) == md)
         let revs = sub["revisions"].arrayValue!
         #expect(revs.count == 1 && revs[0]["commentCount"] == .int(2) && revs[0]["tree"].stringValue?.count == 40)
 
@@ -268,7 +266,6 @@ struct RouterTests {
         let wipe = await router.post("/api/reset-history", .object(["scope": .string("branch")])).json
         #expect(wipe == .object(["ok": .bool(true), "reviews": .int(2), "branches": .int(1)]))
         #expect(await router.get("/api/review?since=1").status == 404)
-        #expect(!Paths.exists(Paths.join(router.cfg.stateRoot, "pending-review.md")))
         #expect(await router.post("/api/reset-history", .object(["scope": .string("nope")])).status == 400)
     }
 
@@ -402,23 +399,6 @@ struct RouterTests {
         #expect(await router.get("/api/review").json["branch"] == .string("detached-\(sha)"))
     }
 
-    @Test
-    func stateDirInsideRepoIsExcluded() async throws {
-        let repo = try await FixtureRepo()
-        try repo.write("a.txt", "a\n")
-        _ = try await repo.commit("one")
-        let stateRoot = Paths.join(Paths.resolve(repo.path), "custom/state")
-        let cfg = ReviewConfig(repo: Paths.resolve(repo.path), base: "HEAD", stateRoot: stateRoot)
-        #expect(cfg.excludes == [":(exclude).gandalf", ":(exclude)custom/state"])
-        #expect(cfg.skipPrefixes == ["custom/state"])
-        #expect(cfg.statePaths == [".gandalf", "custom/state"])
-        let router = Router(cfg)
-        _ = await router.post("/api/drafts", .object(["drafts": .array([])]))
-        #expect(Paths.exists(Paths.join(stateRoot, "branches/main/state.json")))
-        #expect(await router.get("/api/review").json["files"] == .array([]))
-        let outside = ReviewConfig(repo: Paths.resolve(repo.path), base: "HEAD", stateRoot: "/tmp/elsewhere")
-        #expect(outside.excludes == [":(exclude).gandalf"] && outside.skipPrefixes.isEmpty)
-    }
 }
 
 @Suite
@@ -434,9 +414,7 @@ struct AppTests {
         let cfg = try await App.configure(options)
         #expect(cfg.repo == Paths.resolve(repo.path))
         #expect(cfg.base == "main")
-        #expect(cfg.stateRoot == Paths.join(Paths.resolve(repo.path), ".gandalf"))
-        options.stateDir = Paths.join(repo.path, "custom")
-        #expect(try await App.configure(options).skipPrefixes == ["custom"])
+        #expect(cfg.stateRoot == App.stateRoot(repo: cfg.repo, configDir: App.configDir))
         options.repo = Paths.join(repo.path, "sub")
         try repo.write("sub/b.txt", "b\n")
         #expect(try await App.configure(options).repo == Paths.resolve(repo.path))
