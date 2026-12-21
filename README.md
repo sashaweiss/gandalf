@@ -4,9 +4,9 @@
 
 A local-only "code review" tool designed for working alongside an AI agent.
 
-Review and comment on uncommitted changes in a browser-based UI powered by a local Swift server.
+Review and comment on uncommitted changes in a browser-based UI powered by a local Swift server, then easily copy-paste feedback to an agent.
 
-`gandalf` makes no network requests, and depends only on `git`, a browser, and Swift packages shipped by Apple. It persists review state in <repo>/.gandalf, and `gandalf`-wide state in `~/.config/gandalf`.
+`gandalf` is a self-contained binary that makes no network requests, and depends only on `git`, a browser, and Swift packages shipped by Apple. It persists review and app state in ~/.config/gandalf.
 
 ## Installing
 
@@ -61,7 +61,7 @@ source <(gandalf --generate-completion-script <shell>)
 
 ### Reviewing
 
-Review should be familiar if you've used browser-based code-review tools before. Submitting a review provides you with self-describing, copy-paste ready feedback in Markdown.
+Review should be familiar if you've used browser-based code-review tools before. Submitting a review provides you with self-describing, copy-paste-ready feedback in Markdown.
 
 Submitting a review "checkpoints" changes, such that you can subsequently re-review only the diff since your last submitted review.
 
