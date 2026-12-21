@@ -70,7 +70,13 @@ struct DaemonTests {
 
         let recents = await daemon.get("/api/recents")
         let entry: JSON = .object(["branch": .string("main"), "path": .string(root)])
-        #expect(recents.json == .object(["repos": .array([entry])]))
+        #expect(recents.json == .object(["pinned": .array([]), "repos": .array([entry])]))
+
+        #expect(await daemon.post("/api/pins", .object(["pinned": .array([.string(root)])])).status == 200)
+        let pinned = await daemon.get("/api/recents")
+        #expect(pinned.json == .object(["pinned": .array([entry]), "repos": .array([])]))
+        #expect(await daemon.post("/api/pins", .object(["pinned": .string(root)])).status == 400)
+        #expect(await daemon.get("/api/pins").status == 501)
         let hello = await daemon.get("/api/hello").json
         #expect(hello["gandalf"] == .string("1.2.3"))
         #expect(hello["pid"].intValue == Int(ProcessInfo.processInfo.processIdentifier))
@@ -115,6 +121,30 @@ struct DaemonTests {
         #expect(list.filter { $0.hasSuffix("/r3") }.count == 1)
         Paths.removeTree(Paths.join(config.path, "r3"))
         #expect(recents.list().first == Paths.join(config.path, "r24"))
+    }
+
+    @Test
+    func pinsKeepTheirOrderAndLeaveRecents() throws {
+        let config = try TempDir()
+        let recents = Recents(file: Paths.join(config.path, "recents.json"))
+        let repos = (0..<4).map { Paths.join(config.path, "r\($0)") }
+        for (i, repo) in repos.enumerated() {
+            try config.write("r\(i)/x", "")
+            recents.record(repo)
+        }
+        recents.setPinned([repos[0], repos[2], repos[0]])
+        #expect(recents.pinned() == [repos[0], repos[2]])
+        #expect(recents.list() == [repos[3], repos[1]])
+
+        recents.record(repos[2])
+        recents.setPinned([repos[2], repos[1]])
+        #expect(recents.pinned() == [repos[2], repos[1]])
+        #expect(recents.list() == [repos[3], repos[0]])
+
+        Paths.removeTree(repos[2])
+        #expect(recents.pinned() == [repos[1]])
+        recents.setPinned([])
+        #expect(recents.list() == [repos[3], repos[1], repos[0]])
     }
 }
 

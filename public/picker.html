@@ -23,8 +23,10 @@
     <input id="picker-path" type="text" placeholder="~/path/to/repo" spellcheck="false" autocomplete="off" autofocus>
     <button type="submit" class="primary">Open</button>
   </form>
+  <h2 id="picker-pinned-heading" hidden>Pinned</h2>
+  <ul id="picker-pinned" class="picker-list"></ul>
   <h2>Recent</h2>
-  <ul id="picker-recents"></ul>
+  <ul id="picker-recents" class="picker-list"></ul>
   <p id="picker-empty" class="muted" hidden>No recent repositories.</p>
   <p id="picker-daemon" class="muted" hidden></p>
 </main>

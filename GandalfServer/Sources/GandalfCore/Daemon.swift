@@ -74,21 +74,40 @@ public final class Daemon: RequestHandler {
                 "cwd": .string(FileManager.default.currentDirectoryPath),
             ]))
         case "/api/recents":
-            var repos: [JSON] = []
-            for repo in recents.list() {
-                let branch = try? await State.currentBranch(repo)
-                repos.append(.object([
-                    "path": .string(repo),
-                    "branch": branch.map { .string($0) } ?? .null,
-                ]))
+            return await .json(.object([
+                "pinned": .array(recentsEntries(recents.pinned())),
+                "repos": .array(recentsEntries(recents.list())),
+            ]))
+        case "/api/pins":
+            guard req.method == "POST" else {
+                return .error("unsupported method", status: 501)
             }
-            return .json(.object(["repos": .array(repos)]))
+            guard
+                let pinned = (try? JSON.parse(req.body))?["pinned"].arrayValue,
+                pinned.allSatisfy({ $0.stringValue != nil })
+            else {
+                return .error("expected {pinned: [path, ...]}", status: 400)
+            }
+            recents.setPinned(pinned.compactMap { $0.stringValue })
+            return .json(.object(["ok": .bool(true)]))
         default:
             guard let router = await router(req) else {
                 return .error("missing ?repo=, or not a repository root", status: 400)
             }
             return await router.handle(req)
         }
+    }
+
+    private func recentsEntries(_ repos: [String]) async -> [JSON] {
+        var entries: [JSON] = []
+        for repo in repos {
+            let branch = try? await State.currentBranch(repo)
+            entries.append(.object([
+                "path": .string(repo),
+                "branch": branch.map { .string($0) } ?? .null,
+            ]))
+        }
+        return entries
     }
 
     /// The router for the request's `?repo=`, which must be a repo root.
