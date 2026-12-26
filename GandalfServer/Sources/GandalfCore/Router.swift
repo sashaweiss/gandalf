@@ -170,6 +170,7 @@ public final class Router: RequestHandler {
     private func get(_ req: Request) async throws -> Response {
         switch req.path {
         case "/api/review": return try await apiReview(req)
+        case "/api/commits": return try await apiCommits(req)
         case "/api/status": return try await apiStatus(req)
         case "/api/file": return try await apiFile(req)
         case "/api/revision": return try await apiRevision(req, markdown: false)
@@ -347,7 +348,6 @@ public final class Router: RequestHandler {
             f.viewed = viewedMap[key]?.stringValue == f.sig
             filesJSON.append(f.json)
         }
-        let reviewedHead = revisions.reversed().first { $0["headSha"].stringValue != nil }?["headSha"].stringValue
         let pinned = Set(drafts.compactMap { Git.isSha($0["commit"]) ? $0["commit"].stringValue : nil })
         let point = await Review.branchPoint(cfg)
         let head = await Git.revParse(repo, "HEAD")
@@ -357,10 +357,10 @@ public final class Router: RequestHandler {
         if let point, point.sha != head, point.sha != defaultBase {
             allChanges = point.name
         }
-        let commits = await Review.listCommits(
-            cfg,
-            point: point?.sha,
-            reviewedHead: reviewedHead,
+        let (commits, moreCommits) = await commitPage(
+            revisions: revisions,
+            skip: 0,
+            limit: max(1, Int(req.queryValue("commits")) ?? Review.commitPageSize),
         )
         var lostCommits: [JSON] = []
         for sha in pinned.sorted() where !(await Git.isAncestor(repo, sha)) {
@@ -382,9 +382,48 @@ public final class Router: RequestHandler {
             "drafts": .array(drafts),
             "revisions": state["revisions"] ?? .array([]),
             "commits": .array(commits),
+            "moreCommits": .bool(moreCommits),
             "allChanges": allChanges.map { .string($0) } ?? .null,
             "lostCommits": .array(lostCommits),
         ]))
+    }
+
+    /// More of the view picker's commit list, without the whole review.
+    private func apiCommits(_ req: Request) async throws -> Response {
+        let branch = try await State.currentBranch(repo)
+        let revisions = stateLock.withLock {
+            State.read(stateRoot, branch)["revisions"]?.arrayValue ?? []
+        }
+        let (commits, more) = await commitPage(
+            revisions: revisions,
+            skip: max(0, Int(req.queryValue("skip")) ?? 0),
+            limit: max(1, Int(req.queryValue("limit")) ?? Review.commitPageSize),
+        )
+        return .json(.object(["commits": .array(commits), "more": .bool(more)]))
+    }
+
+    /// A page of the view picker's commits, and whether more follow it. On
+    /// the default branch that is its recent history.
+    private func commitPage(
+        revisions: [JSON],
+        skip: Int,
+        limit: Int,
+    ) async -> (commits: [JSON], more: Bool) {
+        let point = await Review.branchPoint(cfg)
+        let head = await Git.revParse(repo, "HEAD")
+        let reviewedHead = revisions.reversed()
+            .first { $0["headSha"].stringValue != nil }?["headSha"].stringValue
+        // One extra commit tells whether there are more to show.
+        var commits = await Review.listCommits(
+            cfg,
+            point: point?.sha == head ? nil : point?.sha,
+            reviewedHead: reviewedHead,
+            skip: skip,
+            limit: limit + 1,
+        )
+        let more = commits.count > limit
+        if more { commits.removeLast() }
+        return (commits, more)
     }
 
     private func apiStatus(_ req: Request) async throws -> Response {

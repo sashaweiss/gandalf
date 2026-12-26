@@ -146,10 +146,15 @@ const wideEnough = () => {
 const splitView = () => diffView === 'split' && wideEnough();
 
 
+// How many commits the view picker lists; "Show more commits…" raises it.
+const COMMIT_PAGE = 10; // Review.commitPageSize
+let commitLimit = COMMIT_PAGE;
+
 function fetchReview() {
   const params = new URLSearchParams();
   const [kind, arg] = viewKey.split(':');
   if (arg) params.set(kind, arg);
+  if (commitLimit !== COMMIT_PAGE) params.set('commits', String(commitLimit));
   const qs = diffParams(params).toString();
   return api('/api/review' + (qs ? '?' + qs : ''));
 }
@@ -779,33 +784,58 @@ function updateTopbar() {
   // Always enabled: a review can be just an overall comment from the dialog.
   btn.disabled = false;
   btn.textContent = drafts.length ? `Finish review (${drafts.length})` : 'Finish review';
-  renderViewSelect(); // its commit labels carry comment counts
+  renderViewPicker(); // its commit labels carry comment counts
 }
 
 // The view picker, top to bottom: the default diff, "since review rN" for
 // every snapshot, each commit on its own, and everything since the branch
 // left the default branch. Commits list just HEAD's branch, newest first,
 // marked when they are new since the last review or carry comments.
-function renderViewSelect() {
-  const sel = $('#view-select');
-  sel.textContent = '';
-  const add = (parent, value, label) => {
-    const o = document.createElement('option');
-    o.value = value;
-    o.textContent = label;
-    parent.appendChild(o);
+function renderViewPicker() {
+  const menu = $('#view-menu');
+  const scrollTop = menu.scrollTop;
+  menu.textContent = '';
+  const key = currentViewKey();
+  let currentLabel = null;
+  const add = (value, label, { sha, note } = {}) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'view-item';
+    b.dataset.view = value;
+    if (sha) {
+      const code = document.createElement('code');
+      code.textContent = sha;
+      b.appendChild(code);
+    }
+    const span = document.createElement('span');
+    span.className = 'view-item-label';
+    span.textContent = label;
+    b.appendChild(span);
+    if (note) {
+      const n = document.createElement('span');
+      n.className = 'view-item-note';
+      n.textContent = note;
+      b.appendChild(n);
+    }
+    if (value === key) {
+      b.classList.add('current');
+      b.setAttribute('aria-current', 'true');
+      currentLabel = sha ? `${sha} ${label}` : label;
+    }
+    menu.appendChild(b);
   };
-  const group = (label) => {
-    const g = document.createElement('optgroup');
-    g.label = label;
-    sel.appendChild(g);
-    return g;
+  const heading = (text) => {
+    const h = document.createElement('div');
+    h.className = 'view-heading';
+    h.textContent = text;
+    menu.appendChild(h);
   };
-  add(sel, '', review.base === 'HEAD' ? 'Uncommitted changes' : `All changes vs ${review.base}`);
+  add('', review.base === 'HEAD' ? 'Uncommitted changes' : `All changes vs ${review.base}`);
+  if (review.allChanges) add('all:1', `All changes since ${review.allChanges}`);
   const snaps = (review.revisions || []).filter((r) => r.tree).reverse();
   if (snaps.length) {
-    const g = group('Since a review');
-    for (const r of snaps) add(g, 'since:' + r.revision, `Since review r${r.revision}`);
+    heading('Since a review');
+    for (const r of snaps) add('since:' + r.revision, `Since review r${r.revision}`);
   }
   const commits = review.commits || [];
   if (commits.length) {
@@ -815,25 +845,48 @@ function renderViewSelect() {
       const s = surfaceOf(c);
       if (s !== 'worktree') counts.set(s, (counts.get(s) || 0) + 1);
     }
-    const label = (c) => {
-      const subject = c.subject.length > 60 ? c.subject.slice(0, 59) + '…' : c.subject;
+    heading('One commit');
+    for (const c of commits) {
       const n = counts.get('commit:' + c.sha);
-      return `${c.short} ${subject}`
-        + (c.new && last ? ` · new since r${last.revision}` : '')
-        + (n ? ` · ☗ ${n}` : '');
-    };
-    const one = group('One commit');
-    for (const c of commits) add(one, 'commit:' + c.sha, label(c));
+      const notes = [];
+      if (c.new && last) notes.push(`new since r${last.revision}`);
+      if (n) notes.push(`☗ ${n}`);
+      add('commit:' + c.sha, c.subject, { sha: c.short, note: notes.join(' · ') });
+    }
+    if (review.moreCommits) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'view-more';
+      more.textContent = 'Show more commits…';
+      menu.appendChild(more);
+    }
   }
-  if (review.allChanges) add(sel, 'all:1', `All changes since ${review.allChanges}`);
-  // A view of a commit beyond the list still needs an entry to show.
-  const key = currentViewKey();
+  // A view of a commit beyond the list still needs a label.
   const v = review.view;
-  if (v.kind === 'commit' && ![...sel.options].some((o) => o.value === key)) {
-    add(sel, key, `${v.short} ${v.subject || ''}`);
+  if (currentLabel === null && v.kind === 'commit') currentLabel = `${v.short} ${v.subject || ''}`;
+  $('#view-picker-label').textContent = currentLabel ?? '';
+  $('#view-picker').classList.toggle('delta-on', key !== '');
+  menu.scrollTop = scrollTop;
+}
+
+// Appends a page of commits to the open picker, keeping it open and
+// flashing the first new one.
+async function loadMoreCommits() {
+  try {
+    const data = await api(`/api/commits?skip=${review.commits.length}&limit=${COMMIT_PAGE}`);
+    review.commits.push(...data.commits);
+    review.moreCommits = data.more;
+    commitLimit = review.commits.length;
+    renderViewPicker();
+    const first = data.commits[0]
+      && $(`#view-menu [data-view="commit:${data.commits[0].sha}"]`);
+    if (first) {
+      first.classList.add('fresh');
+      first.scrollIntoView({ block: 'nearest' });
+    }
+  } catch (e) {
+    toast('Failed to load more commits: ' + e.message);
   }
-  sel.value = key;
-  sel.classList.toggle('delta-on', key !== '');
 }
 
 // Comments pinned to a commit that a rebase or amend took out of HEAD's
@@ -1707,9 +1760,22 @@ function wireEvents() {
   });
   $('#btn-review-dialog-close').addEventListener('click', () => $('#review-dialog').close());
 
-  $('#view-select').addEventListener('change', () => {
-    setViewKey($('#view-select').value);
+  $('#view-menu').addEventListener('click', (e) => {
+    if (e.target.closest('.view-more')) {
+      loadMoreCommits();
+      return;
+    }
+    const item = e.target.closest('.view-item');
+    if (!item) return;
+    $('#view-picker').open = false;
+    if (item.dataset.view === currentViewKey()) return;
+    setViewKey(item.dataset.view);
     load(false);
+  });
+  $('#view-picker').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    $('#view-picker').open = false;
+    $('#view-picker-label').focus();
   });
 
   $('#lost-comments').addEventListener('click', (e) => {
@@ -2075,8 +2141,9 @@ $('#settings').addEventListener('toggle', () => {
   if ($('#settings').open) fontInput.focus();
 });
 document.addEventListener('click', (e) => {
-  const s = $('#settings');
-  if (s.open && !s.contains(e.target)) s.open = false;
+  for (const d of [$('#settings'), $('#view-picker')]) {
+    if (d.open && !d.contains(e.target)) d.open = false;
+  }
 });
 
 // Sticky offsets (#stale, .file-header) must clear the topbar, whose height

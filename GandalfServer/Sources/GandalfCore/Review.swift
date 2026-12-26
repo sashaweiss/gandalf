@@ -306,20 +306,25 @@ public enum Review {
         return nil
     }
 
+    /// How many commits the view picker lists at a time.
+    public static let commitPageSize = 10
+
     /// The commits on HEAD's branch: first-parent history back to, but not
-    /// including, branch point `point`, newest first. Without a branch
-    /// point, just the most recent commits. `new` marks commits made since
-    /// `reviewedHead`.
+    /// including, branch point `point`, newest first, skipping the newest
+    /// `skip`. Without a branch point, just the most recent commits. `new`
+    /// marks commits made since `reviewedHead`.
     public static func listCommits(
         _ cfg: ReviewConfig,
         point: String?,
         reviewedHead: String?,
-        limit: Int = 100,
+        skip: Int = 0,
+        limit: Int = commitPageSize,
     ) async -> [JSON] {
         guard
             let out = try? await Git.runText(cfg.repo, [
                 "log",
                 "--first-parent",
+                "--skip=\(skip)",
                 "-n\(limit)",
                 "--format=%H%x00%s",
                 point.map { "\($0)..HEAD" } ?? "HEAD",

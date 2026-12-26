@@ -184,23 +184,78 @@ button.plain-link:hover { color: var(--accent); }
 /* View picker: what is being reviewed. Tinted whenever it isn't the default
    view, so a narrowed lens is always visible. Commit subjects make for long
    labels, so the closed control is capped. */
-#view-select {
+#view-picker { position: relative; min-width: 0; }
+#view-picker > summary {
+  list-style: none;
   max-width: 320px;
+  overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
-  font: inherit;
   color: var(--text);
-  background: transparent;
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 4px 8px;
+  padding: 4px 24px 4px 8px;
   cursor: pointer;
+  user-select: none;
+  position: relative;
 }
-#view-select:hover { border-color: var(--muted); }
-#view-select.delta-on {
+#view-picker > summary::-webkit-details-marker { display: none; }
+#view-picker > summary::after {
+  content: "▾";
+  position: absolute;
+  right: 8px;
+  color: var(--muted);
+}
+#view-picker > summary:hover { border-color: var(--muted); }
+#view-picker.delta-on > summary {
   color: var(--accent);
   border-color: var(--accent);
   font-weight: 600;
 }
+#view-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 420px;
+  max-width: 90vw;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  z-index: 30;
+}
+.view-heading {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 8px 4px;
+}
+.view-item, .view-more {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.view-item:hover, .view-more:hover { background: var(--gap-bg); }
+.view-item.current { color: var(--accent); font-weight: 600; }
+.view-item code { font-family: var(--mono); color: var(--muted); flex: none; }
+.view-item-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.view-item-note { color: var(--muted); font-weight: normal; flex: none; margin-left: auto; }
+.view-more { color: var(--accent); }
+/* The first commit "Show more" added, so the eye can find where it picked up. */
+.view-item.fresh { animation: view-fresh 1.5s ease-out; }
+@keyframes view-fresh { from { background: var(--sel-bg); } }
 .delta-note { color: var(--accent); font-weight: 600; }
 
 /* Inline/split segmented control. `.narrowed` means split is selected but the

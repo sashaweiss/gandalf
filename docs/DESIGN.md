@@ -86,7 +86,11 @@ mismatch, and otherwise starts one in the foreground.
 - `--base` resolves to its merge-base with HEAD, so `--base main` shows what
   the branch changed.
 - The commit list is HEAD's first-parent history back to the branch point
-  (merge-base with `origin/HEAD`, `main`, or `master`), capped at 100.
+  (merge-base with `origin/HEAD`, `main`, or `master`); on the default branch
+  itself, its recent history. The picker lists 10 at a time: `/api/review`
+  returns the first `commits=N` (default 10) and `moreCommits`, and "Show
+  more commits…" appends pages from `/api/commits?skip=&limit=` without
+  reloading the diff.
 - Staging is offered only when the old side is HEAD. A shown hunk is never
   applied as is (under `-w` it isn't a valid patch, and it may mix staged and
   unstaged changes): staging applies the unstaged hunks whose changed lines

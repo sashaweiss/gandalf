@@ -122,6 +122,7 @@ struct RouterTests {
             "head",
             "ignoreWhitespace",
             "lostCommits",
+            "moreCommits",
             "repo",
             "revisions",
             "view",
@@ -129,7 +130,9 @@ struct RouterTests {
         #expect(o["branch"] == .string("main"))
         #expect(o["view"]?["kind"] == .string("base"))
         #expect(o["allChanges"] == .null) // on the default branch
-        #expect(o["commits"] == .array([])) // nothing beyond the branch point
+        // On the default branch: its recent history.
+        #expect(o["commits"]?.arrayValue?.map { $0["subject"] } == [.string("Initial")])
+        #expect(o["moreCommits"] == .bool(false))
         let files = o["files"]!.arrayValue!
         #expect(files.map { $0["path"].stringValue! } == ["docs/gone.txt", "docs/new.txt", "img.bin", "src/main.swift", "untracked.txt"])
         let byPath = Dictionary(uniqueKeysWithValues: files.map { ($0["path"].stringValue!, $0) })
@@ -280,6 +283,15 @@ struct RouterTests {
         #expect(r["allChanges"] == .string("main"))
         let commits = r["commits"].arrayValue!
         #expect(commits.count == 1 && commits[0]["sha"] == .string(sha) && commits[0]["subject"] == .string("Add feature"))
+        try repo.write("feature.txt", "f2\n")
+        let sha2 = try await repo.commit("More feature", paths: ["feature.txt"])
+        let limited = await router.get("/api/review?commits=1").json
+        #expect(limited["commits"].arrayValue!.map { $0["sha"] } == [.string(sha2)])
+        #expect(limited["moreCommits"] == .bool(true))
+        #expect(await router.get("/api/review?commits=2").json["moreCommits"] == .bool(false))
+        let page = await router.get("/api/commits?skip=1&limit=1").json
+        #expect(page["commits"].arrayValue!.map { $0["sha"] } == [.string(sha)])
+        #expect(page["more"] == .bool(false))
 
         let view = await router.get("/api/review?commit=\(sha)").json
         #expect(view["view"]["kind"] == .string("commit") && view["fingerprint"] == .null)
