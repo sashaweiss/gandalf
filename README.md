@@ -12,7 +12,7 @@ Review and comment on uncommitted changes in a browser-based UI powered by a loc
 
 `gandalf` is a Swift CLI that runs a local HTTP server serving embedded HTML/CSS/JS.
 
-To install, download `gandalf-<version>-macos-arm64.zip` from [Releases](https://github.com/sashaweiss/gandalf/releases), unzip it, and add `gandalf` to your `PATH`.
+To install, download the appropriate [release](https://github.com/sashaweiss/gandalf/releases) for your system (e.g., `-macos-arm64.zip`). Unzip it, and add it to your `PATH`.
 
 ### Building from source
 

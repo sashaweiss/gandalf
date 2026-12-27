@@ -7,7 +7,7 @@ private let project = Project(
         path: "GandalfServer/Sources/gandalf/Version.swift",
         name: "version",
     ),
-    product: .swiftPMExecutable(packagePath: "GandalfServer", product: "gandalf"),
+    products: [.swiftPMExecutable(packagePath: "GandalfServer", product: "gandalf")],
     testCommand: { buildDirectory in ["make", "test", "SCRATCH=\(buildDirectory.path)"] },
     testTools: ["make", "node"],
 )
